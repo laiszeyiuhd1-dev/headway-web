@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+.env
+.env.local
+.netlify/
+*.db
+*.sqlite
+*.sqlite3
+tsconfig.tsbuildinfo
+next-env.d.ts

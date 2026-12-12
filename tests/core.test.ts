@@ -1,0 +1,256 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, afterEach, beforeEach, describe, it } from "node:test";
+import { createClient } from "@libsql/client";
+import {
+  authenticateWithEmail,
+  loginOrRegisterGoogle,
+  registerMemberWithEmail,
+  resolveExpiredTier,
+  getUserById,
+} from "../src/lib/auth";
+import { ensureSchema, execSql, queryOne, setDbForTest } from "../src/lib/db";
+import { extractClientIp, parseUserAgent } from "../src/lib/device";
+import { buildHourlyCsv, filterHourlyRow, formatHeadwayRange } from "../src/lib/headway";
+import { consumeSearchQuota } from "../src/lib/quota";
+import { hkWeekdayKey, hkYesterday } from "../src/lib/time";
+
+const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "kmb-web-tests-"));
+let testCounter = 0;
+let client: ReturnType<typeof createClient> | null = null;
+
+beforeEach(async () => {
+  testCounter += 1;
+  const dbPath = path.join(tmpRoot, `test_${testCounter}.sqlite3`);
+  client = createClient({ url: `file:${dbPath}` });
+  setDbForTest(client);
+  await ensureSchema();
+  await execSql(
+    `INSERT INTO route_directions (route_id, route, bound, service_type, origin_tc, destination_tc, enabled, catalog_updated_at)
+     VALUES ('1A__O__1', '1A', 'O', '1', '中秀茂坪', '尖沙咀碼頭', 1, '2026-12-08T00:00:00+08:00'),
+            ('2A__O__1', '2A', 'O', '1', '樂華', '美孚', 1, '2026-12-08T00:00:00+08:00')`
+  );
+});
+
+afterEach(() => {
+  if (client) {
+    client.close();
+    client = null;
+  }
+  setDbForTest(null);
+});
+
+after(() => {
+  try {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  } catch {
+    // ignore Windows file lock on cleanup
+  }
+});
+
+describe("Headway formatting & column filtering", () => {
+  it("formats min/max integers and collapses equal min/max", () => {
+    assert.equal(formatHeadwayRange(14.6, 20.1), "15-20");
+    assert.equal(formatHeadwayRange(15.2, 14.8), "15");
+    assert.equal(formatHeadwayRange(null, 15), "—");
+  });
+
+  it("omits disallowed columns completely", () => {
+    const filtered = filterHourlyRow(
+      {
+        hour_start: "2026-12-08T08:00:00+08:00",
+        min_headway: 14.8,
+        max_headway: 19.7,
+        avg_headway: 17.2,
+        sample_count: 12,
+        observation_count: 15,
+        no_eta_count: 1,
+        api_error_count: 0,
+        no_headway_count: 2,
+      },
+      ["headway_range"]
+    );
+    assert.equal(filtered.headway_range, "15-20");
+    assert.equal("avg_headway" in filtered, false);
+    assert.equal("sample_count" in filtered, false);
+  });
+
+  it("builds UTF-8 BOM CSV with only visible columns", () => {
+    const csv = buildHourlyCsv(
+      [{ date: "2026-12-08", hour: "08:00", hour_label: "08:00–09:00", hour_start: "2026-12-08T08:00:00+08:00", headway_range: "15-20" }],
+      ["headway_range"],
+      { route: "1A", bound: "O", service_type: "1", origin_tc: "起點", destination_tc: "終點" }
+    );
+    assert.ok(csv.startsWith("\ufeff"));
+    assert.ok(csv.includes("班次間距（分鐘）"));
+    assert.ok(!csv.includes("平均間距"));
+  });
+});
+
+describe("Device & IP extraction", () => {
+  it("prioritizes Netlify x-nf-client-connection-ip and parses iPhone Safari", () => {
+    const headers = new Headers({
+      "x-nf-client-connection-ip": "203.186.10.25",
+      "x-forwarded-for": "1.2.3.4, 5.6.7.8",
+      "user-agent":
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+    });
+    assert.equal(extractClientIp(headers), "203.186.10.25");
+    const parsed = parseUserAgent(headers.get("user-agent"));
+    assert.equal(parsed.deviceLabel, "iPhone · Safari");
+    assert.equal(parsed.deviceType, "mobile");
+  });
+});
+
+describe("Registration toggle, Google OAuth, private mode & whitelist", () => {
+  it("blocks self-registration and new Google accounts when registration is closed", async () => {
+    await execSql("UPDATE site_settings SET registration_enabled = 0 WHERE id = 1");
+    const headers = new Headers({ "x-nf-client-connection-ip": "113.255.1.1" });
+
+    const reg = await registerMemberWithEmail({
+      email: "newuser@example.com",
+      password: "Password123!",
+      headers,
+    });
+    assert.equal(reg.error, "目前暫停註冊");
+
+    const googleRes = await loginOrRegisterGoogle({
+      sub: "google-sub-1",
+      email: "newgoogle@example.com",
+      emailVerified: true,
+      headers,
+    });
+    assert.equal(googleRes.error, "目前暫停註冊");
+  });
+
+  it("allows invited email even when registration is closed and enforces private mode whitelist", async () => {
+    await execSql("UPDATE site_settings SET registration_enabled = 0, is_public = 0 WHERE id = 1");
+    await execSql(
+      `INSERT INTO invited_emails (email, invite_token, tier_key, allow_when_private, invited_at)
+       VALUES ('vip@example.com', 'tok-123', 'pro', 1, '2026-12-08T00:00:00+08:00')`
+    );
+    await execSql(
+      `INSERT INTO invited_emails (email, invite_token, tier_key, allow_when_private, invited_at)
+       VALUES ('normal@example.com', 'tok-456', 'basic', 0, '2026-12-08T00:00:00+08:00')`
+    );
+
+    const headers = new Headers({ "x-nf-client-connection-ip": "113.255.2.2" });
+
+    const normalReg = await registerMemberWithEmail({
+      email: "normal@example.com",
+      password: "Password123!",
+      inviteToken: "tok-456",
+      headers,
+    });
+    assert.ok(normalReg.user);
+    const blockedLogin = await authenticateWithEmail({
+      email: "normal@example.com",
+      password: "Password123!",
+      headers,
+    });
+    assert.ok(blockedLogin.error?.includes("內部測試"));
+
+    const vipGoogle = await loginOrRegisterGoogle({
+      sub: "sub-vip",
+      email: "vip@example.com",
+      emailVerified: true,
+      headers,
+    });
+    assert.ok(vipGoogle.user);
+    assert.equal(vipGoogle.user.tier_key, "pro");
+    assert.equal(vipGoogle.user.allow_when_private, true);
+  });
+});
+
+describe("Search quota, deduplication, CSV, 14d & tier expiry", () => {
+  it("enforces daily limit, deduplicates (route_id + date), blocks new CSV at limit, and reverts expired tiers", async () => {
+    const headers = new Headers({ "x-nf-client-connection-ip": "10.20.30.40" });
+    const reg = await registerMemberWithEmail({
+      email: "member@example.com",
+      password: "Password123!",
+      headers,
+    });
+    assert.ok(reg.user);
+
+    // Set today's basic limit to 2
+    const wd = hkWeekdayKey();
+    await execSql("UPDATE tier_configs SET weekly_limits = ? WHERE tier_key = 'basic'", [
+      JSON.stringify({ mon: 2, tue: 2, wed: 2, thu: 2, fri: 2, sat: 2, sun: 2, [wd]: 2 }),
+    ]);
+
+    const yday = hkYesterday();
+    const twoDaysAgo = new Date(`${yday}T12:00:00+08:00`);
+    twoDaysAgo.setUTCDate(twoDaysAgo.getUTCDate() - 1);
+    const d2 = twoDaysAgo.toISOString().slice(0, 10);
+
+    // Basic cannot access 14d or CSV
+    const denied14d = await consumeSearchQuota({ user: reg.user, routeId: "1A__O__1", targetDate: "14d" });
+    assert.equal(denied14d.allowed, false);
+    assert.equal(denied14d.reason, "FEATURE_NOT_ALLOWED");
+
+    // 1st search (1A + yday) -> deducts 1 (even with 0 summary rows)
+    const q1 = await consumeSearchQuota({ user: reg.user, routeId: "1A__O__1", targetDate: yday });
+    assert.equal(q1.allowed, true);
+    assert.equal(q1.deduplicated, false);
+
+    // Repeat (1A + yday) -> deduplicated, no deduction
+    const q1Repeat = await consumeSearchQuota({ user: reg.user, routeId: "1A__O__1", targetDate: yday });
+    assert.equal(q1Repeat.allowed, true);
+    assert.equal(q1Repeat.deduplicated, true);
+
+    // Switch date for same route (1A + d2) -> deducts 2nd quota
+    const q2 = await consumeSearchQuota({ user: reg.user, routeId: "1A__O__1", targetDate: d2 });
+    assert.equal(q2.allowed, true);
+    assert.equal(q2.deduplicated, false);
+
+    // 3rd distinct (2A + yday) -> DAILY_LIMIT_REACHED
+    const q3 = await consumeSearchQuota({ user: reg.user, routeId: "2A__O__1", targetDate: yday });
+    assert.equal(q3.allowed, false);
+    assert.equal(q3.reason, "DAILY_LIMIT_REACHED");
+
+    // Upgrade to pro with an already-expired timestamp -> should lazily revert back to basic
+    await execSql(
+      `UPDATE users SET tier_key = 'pro', fallback_tier_key = 'basic', tier_expires_at = '2020-01-01T23:59:59+08:00' WHERE id = ?`,
+      [reg.user.id]
+    );
+    const resolved = await resolveExpiredTier((await getUserById(reg.user.id))!);
+    assert.equal(resolved.tier_key, "basic");
+    assert.equal(resolved.tier_expires_at, null);
+
+    // Upgrade to active pro -> 14d & CSV allowed, and verify CSV on new route at limit when limited
+    await execSql(
+      `UPDATE users SET tier_key = 'pro', fallback_tier_key = 'basic', tier_expires_at = '2099-12-31T23:59:59+08:00' WHERE id = ?`,
+      [reg.user.id]
+    );
+    await execSql("UPDATE tier_configs SET weekly_limits = ? WHERE tier_key = 'pro'", [
+      JSON.stringify({ mon: 2, tue: 2, wed: 2, thu: 2, fri: 2, sat: 2, sun: 2, [wd]: 2 }),
+    ]);
+
+    const proUser = (await getUserById(reg.user.id))!;
+    // Already used 2 today, so CSV on already-unlocked (1A__O__1 + yday) is allowed
+    const csvUnlocked = await consumeSearchQuota({
+      user: proUser,
+      routeId: "1A__O__1",
+      targetDate: yday,
+      forCsv: true,
+    });
+    assert.equal(csvUnlocked.allowed, true);
+
+    // CSV on brand new unsearched route (2A__O__1 + yday) at limit is blocked
+    const csvNew = await consumeSearchQuota({
+      user: proUser,
+      routeId: "2A__O__1",
+      targetDate: yday,
+      forCsv: true,
+    });
+    assert.equal(csvNew.allowed, false);
+    assert.equal(csvNew.reason, "DAILY_LIMIT_REACHED");
+
+    const loginCount = await queryOne<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM login_logs WHERE user_id = ?", [
+      reg.user.id,
+    ]);
+    assert.ok(Number(loginCount?.cnt || 0) >= 1);
+  });
+});
