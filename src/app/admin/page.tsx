@@ -156,13 +156,11 @@ export default function AdminPage() {
   }, [authChecked, tab, loadAnalytics, loadSettings, loadTiers, loadUsers, loadIpAnomalies]);
 
   const filteredRoutes = useMemo(() => {
-    const q = demoFilter.trim().toLowerCase();
+    const q = demoFilter.trim().toUpperCase();
     const list = q
-      ? routes.filter((r) =>
-          [r.route, r.origin_tc, r.destination_tc].join(" ").toLowerCase().includes(q)
-        )
+      ? routes.filter((r) => r.route.trim().toUpperCase() === q)
       : routes;
-    return list.slice(0, 120);
+    return list.slice(0, 200);
   }, [routes, demoFilter]);
 
   const filteredUsers = useMemo(() => {
@@ -550,7 +548,7 @@ export default function AdminPage() {
                 type="text"
                 value={demoFilter}
                 onChange={(e) => setDemoFilter(e.target.value)}
-                placeholder="輸入路線號過濾（如 1A）"
+                placeholder="輸入精準路線號（如 1、1A、968）"
                 className="mb-2 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
               />
               <select

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-guard";
 import { execSql, queryAll, queryOne } from "@/lib/db";
 import { sanitizeColumns } from "@/lib/headway";
+import { compareBusRoute } from "@/lib/route-sort";
 import { getSiteSettings } from "@/lib/settings";
 import { hkNowIso } from "@/lib/time";
 
@@ -11,13 +12,20 @@ export async function GET(req: NextRequest) {
 
   const [settings, routes] = await Promise.all([
     getSiteSettings(),
-    queryAll<Record<string, unknown>>(
+    queryAll<{
+      route_id: string;
+      route: string;
+      bound: string;
+      service_type: string;
+      origin_tc: string;
+      destination_tc: string;
+    }>(
       `SELECT route_id, route, bound, service_type, origin_tc, destination_tc
-       FROM route_directions WHERE enabled = 1
-       ORDER BY route ASC, bound ASC, service_type ASC`
+       FROM route_directions WHERE enabled = 1`
     ),
   ]);
 
+  routes.sort(compareBusRoute);
   return NextResponse.json({ settings, routes });
 }
 

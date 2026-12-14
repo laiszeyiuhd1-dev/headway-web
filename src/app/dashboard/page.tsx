@@ -275,7 +275,7 @@ export default function DashboardPage() {
             type="text"
             value={queryText}
             onChange={(e) => setQueryText(e.target.value)}
-            placeholder="輸入路線號碼、起點或終點（如 1A）"
+            placeholder="輸入精準路線號碼（如 1、1A、968）"
             className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-600"
           />
           <div className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-100">

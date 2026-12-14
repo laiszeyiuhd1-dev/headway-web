@@ -15,6 +15,7 @@ import { ensureSchema, execSql, queryOne, setDbForTest } from "../src/lib/db";
 import { extractClientIp, parseUserAgent } from "../src/lib/device";
 import { buildHourlyCsv, filterHourlyRow, formatHeadwayRange } from "../src/lib/headway";
 import { consumeSearchQuota } from "../src/lib/quota";
+import { compareBusRoute } from "../src/lib/route-sort";
 import { hkWeekdayKey, hkYesterday } from "../src/lib/time";
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "kmb-web-tests-"));
@@ -255,5 +256,24 @@ describe("Search quota, deduplication, CSV, 14d & tier expiry", () => {
       reg.user.id,
     ]);
     assert.ok(Number(loginCount?.cnt || 0) >= 1);
+  });
+});
+
+describe("Bus route numeric sorting", () => {
+  it("sorts routes naturally (1, 1A, 2, 10, 101, A31)", () => {
+    const input = [
+      { route: "101", bound: "O", service_type: "1" },
+      { route: "2", bound: "O", service_type: "1" },
+      { route: "1A", bound: "I", service_type: "1" },
+      { route: "1A", bound: "O", service_type: "1" },
+      { route: "A31", bound: "O", service_type: "1" },
+      { route: "10", bound: "O", service_type: "1" },
+      { route: "1", bound: "O", service_type: "1" },
+    ];
+    input.sort(compareBusRoute);
+    assert.deepEqual(
+      input.map((r) => `${r.route}:${r.bound}`),
+      ["1:O", "1A:O", "1A:I", "2:O", "10:O", "101:O", "A31:O"]
+    );
   });
 });
