@@ -80,7 +80,7 @@ export async function GET(req: NextRequest) {
 
     const filtered = rawRows.map((r) => filterHourlyRow(r, visibleColumns));
     const csvContent = buildHourlyCsv(filtered, visibleColumns, routeInfo);
-    const filename = `kmb_${routeInfo.route}_${routeInfo.bound}_${routeInfo.service_type}_${targetDate}.csv`;
+    const filename = `bus_${routeInfo.route}_${routeInfo.bound}_${routeInfo.service_type}_${targetDate}.csv`;
 
     return new NextResponse(csvContent, {
       status: 200,

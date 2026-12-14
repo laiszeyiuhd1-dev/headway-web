@@ -74,7 +74,7 @@ export default function HomePage() {
           <div className="mx-auto mb-3 inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
             系統維護／內部測試中
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">KMB 班次間距監察系統</h1>
+          <h1 className="text-2xl font-bold text-slate-900">巴士班次間距監察系統</h1>
           <p className="mt-3 text-sm text-slate-600">
             {me?.authenticated
               ? "目前網站處於非公開測試模式，請等待管理員將您的帳號加入白名單或網站正式公開。"
@@ -118,10 +118,10 @@ export default function HomePage() {
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div>
           <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
-            KMB 巴士總站班次間距監察系統
+            巴士總站班次間距監察系統
           </h1>
           <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-            每日自動收集九巴總站 ETA 預報並按香港時間（UTC+8）整理過去 14 天每小時班次間距統計
+            每日自動收集巴士總站 ETA 預報並按香港時間（UTC+8）整理過去 14 天每小時班次間距統計
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -174,7 +174,7 @@ export default function HomePage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:col-span-2">
           <h2 className="text-base font-bold text-slate-900">系統簡介與數據說明</h2>
           <ul className="mt-3 space-y-2 text-sm text-slate-600">
-            <li>• 每天 24 小時定時監察九巴各路線總站之 ETA1 與 ETA2 到站預報時間差。</li>
+            <li>• 每天 24 小時定時監察各巴士路線總站之 ETA1 與 ETA2 到站預報時間差。</li>
             <li>• 數據以香港時間自然日為準，每日凌晨完成整合並保留最近 14 天紀錄。</li>
             <li>• 班次間距以整數分鐘區間呈現（例如 <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">15-20</code>）；登入會員後可按路線、方向及日期進行查詢。</li>
           </ul>

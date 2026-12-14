@@ -169,7 +169,7 @@ export default function DashboardPage() {
       const objUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = objUrl;
-      a.download = `kmb_${result.route.route}_${result.route.bound}_${result.target_date}.csv`;
+      a.download = `bus_${result.route.route}_${result.route.bound}_${result.target_date}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -229,7 +229,7 @@ export default function DashboardPage() {
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg font-bold text-slate-900 sm:text-xl">KMB 班次間距查詢</h1>
+            <h1 className="text-lg font-bold text-slate-900 sm:text-xl">巴士班次間距查詢</h1>
             <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
               {me.user?.tier_name}
             </span>

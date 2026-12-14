@@ -17,7 +17,7 @@ function getBaseUrl(req: NextRequest): string {
 
 async function sendInviteEmailIfConfigured(email: string, inviteUrl: string) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.MAIL_FROM?.trim() || "KMB Headway Monitor <noreply@example.com>";
+  const from = process.env.MAIL_FROM?.trim() || "Bus Headway Monitor <noreply@example.com>";
   if (!apiKey) return { sent: false, reason: "RESEND_API_KEY not configured" };
 
   try {
@@ -30,8 +30,8 @@ async function sendInviteEmailIfConfigured(email: string, inviteUrl: string) {
       body: JSON.stringify({
         from,
         to: [email],
-        subject: "KMB 班次監察系統註冊邀請",
-        html: `<p>您好，管理員已為您建立 KMB 班次監察系統的註冊邀請。</p><p>請點擊以下連結完成註冊（或使用相同電郵透過 Google 登入）：</p><p><a href="${inviteUrl}">${inviteUrl}</a></p>`,
+        subject: "巴士班次監察系統註冊邀請",
+        html: `<p>您好，管理員已為您建立巴士班次監察系統的註冊邀請。</p><p>請點擊以下連結完成註冊（或使用相同電郵透過 Google 登入）：</p><p><a href="${inviteUrl}">${inviteUrl}</a></p>`,
       }),
     });
     return { sent: resp.ok, status: resp.status };
