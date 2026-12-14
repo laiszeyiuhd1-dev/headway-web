@@ -125,7 +125,7 @@ function LoginForm() {
           </>
         )}
 
-        {homeInfo.is_public && homeInfo.registration_enabled && (
+        {homeInfo.registration_enabled && (
           <p className="mt-5 text-center text-sm text-slate-600">
             未有帳號？{" "}
             <Link href="/register" className="font-semibold text-sky-700 hover:underline">

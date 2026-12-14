@@ -14,6 +14,10 @@ export async function GET(req: NextRequest) {
         blockedByPrivateMode: true,
         email: ctx.user.email,
         role: ctx.user.role,
+        user: {
+          email: ctx.user.email,
+          role: ctx.user.role,
+        },
       });
     }
 

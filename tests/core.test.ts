@@ -125,32 +125,29 @@ describe("Registration toggle, Google OAuth, private mode & whitelist", () => {
     assert.equal(googleRes.error, "目前暫停註冊");
   });
 
-  it("allows invited email even when registration is closed and enforces private mode whitelist", async () => {
+  it("allows self-registration when registration is open even in private mode, while blocking data access without whitelist", async () => {
+    await execSql("UPDATE site_settings SET registration_enabled = 1, is_public = 0 WHERE id = 1");
+    const headers = new Headers({ "x-nf-client-connection-ip": "113.255.2.2" });
+
+    const selfReg = await registerMemberWithEmail({
+      email: "queued@example.com",
+      password: "Password123!",
+      headers,
+    });
+    assert.ok(selfReg.user);
+    const quotaBlocked = await consumeSearchQuota({
+      user: selfReg.user,
+      routeId: "1A__O__1",
+      targetDate: hkYesterday(),
+    });
+    assert.equal(quotaBlocked.allowed, false);
+    assert.equal(quotaBlocked.reason, "SITE_PRIVATE");
+
     await execSql("UPDATE site_settings SET registration_enabled = 0, is_public = 0 WHERE id = 1");
     await execSql(
       `INSERT INTO invited_emails (email, invite_token, tier_key, allow_when_private, invited_at)
        VALUES ('vip@example.com', 'tok-123', 'pro', 1, '2026-12-08T00:00:00+08:00')`
     );
-    await execSql(
-      `INSERT INTO invited_emails (email, invite_token, tier_key, allow_when_private, invited_at)
-       VALUES ('normal@example.com', 'tok-456', 'basic', 0, '2026-12-08T00:00:00+08:00')`
-    );
-
-    const headers = new Headers({ "x-nf-client-connection-ip": "113.255.2.2" });
-
-    const normalReg = await registerMemberWithEmail({
-      email: "normal@example.com",
-      password: "Password123!",
-      inviteToken: "tok-456",
-      headers,
-    });
-    assert.ok(normalReg.user);
-    const blockedLogin = await authenticateWithEmail({
-      email: "normal@example.com",
-      password: "Password123!",
-      headers,
-    });
-    assert.ok(blockedLogin.error?.includes("內部測試"));
 
     const vipGoogle = await loginOrRegisterGoogle({
       sub: "sub-vip",
@@ -161,6 +158,12 @@ describe("Registration toggle, Google OAuth, private mode & whitelist", () => {
     assert.ok(vipGoogle.user);
     assert.equal(vipGoogle.user.tier_key, "pro");
     assert.equal(vipGoogle.user.allow_when_private, true);
+    const vipAllowed = await consumeSearchQuota({
+      user: vipGoogle.user,
+      routeId: "1A__O__1",
+      targetDate: hkYesterday(),
+    });
+    assert.equal(vipAllowed.allowed, true);
   });
 });
 

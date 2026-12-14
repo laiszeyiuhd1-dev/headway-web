@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({
         is_public: false,
         can_access: false,
-        registration_enabled: false,
+        registration_enabled: settings.registration_enabled,
         google_enabled: googleEnabled,
         show_popular_routes: false,
         popular_routes: [],

@@ -76,9 +76,11 @@ export default function HomePage() {
           </div>
           <h1 className="text-2xl font-bold text-slate-900">KMB 班次間距監察系統</h1>
           <p className="mt-3 text-sm text-slate-600">
-            網站目前處於非公開測試模式，僅限管理員及指定白名單成員進入。
+            {me?.authenticated
+              ? "目前網站處於非公開測試模式，請等待管理員將您的帳號加入白名單或網站正式公開。"
+              : "網站目前處於非公開測試模式，僅限管理員及指定白名單成員進入。"}
           </p>
-          <div className="mt-6 flex justify-center gap-3">
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
             {me?.authenticated ? (
               <button
                 onClick={handleLogout}
@@ -87,12 +89,22 @@ export default function HomePage() {
                 登出目前帳號（{me.user?.email || ""}）
               </button>
             ) : (
-              <Link
-                href="/login"
-                className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-800"
-              >
-                授權帳號登入
-              </Link>
+              <>
+                <Link
+                  href="/login"
+                  className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-800"
+                >
+                  授權帳號登入
+                </Link>
+                {home.registration_enabled && (
+                  <Link
+                    href="/register"
+                    className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    註冊帳號
+                  </Link>
+                )}
+              </>
             )}
           </div>
         </div>

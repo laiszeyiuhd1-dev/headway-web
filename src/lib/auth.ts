@@ -324,11 +324,6 @@ export async function authenticateWithEmail(params: {
   }
 
   user = await resolveExpiredTier(user);
-  const settings = await getSiteSettings();
-  if (!settings.is_public && user.role !== "admin" && !user.allow_when_private) {
-    return { error: "網站目前處於內部測試模式，暫不開放登入", status: 403 };
-  }
-
   await recordLoginEvent(user.id, user.email, params.headers, "email");
   return { user };
 }
@@ -366,9 +361,6 @@ export async function loginOrRegisterGoogle(params: {
       ]);
     }
     user = await resolveExpiredTier(user);
-    if (!settings.is_public && user.role !== "admin" && !user.allow_when_private) {
-      return { error: "網站目前處於內部測試模式，暫不開放登入", status: 403 };
-    }
     await recordLoginEvent(user.id, user.email, params.headers, "google");
     return { user };
   }
@@ -385,10 +377,6 @@ export async function loginOrRegisterGoogle(params: {
   const bootstrapAdmin = isBootstrapAdminEmail(cleanEmail);
   if (!settings.registration_enabled && !invite && !bootstrapAdmin) {
     return { error: "目前暫停註冊", status: 403 };
-  }
-
-  if (!settings.is_public && !bootstrapAdmin && !(invite && Number(invite.allow_when_private))) {
-    return { error: "網站目前處於內部測試模式，暫不開放註冊", status: 403 };
   }
 
   const defaultTier = await getDefaultTierKey();
