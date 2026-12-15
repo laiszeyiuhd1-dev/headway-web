@@ -48,9 +48,10 @@ const SCHEMA_STATEMENTS = [
     sample_count       INTEGER NOT NULL DEFAULT 0,
     observation_count  INTEGER NOT NULL DEFAULT 0,
     no_eta_count       INTEGER NOT NULL DEFAULT 0,
-    api_error_count    INTEGER NOT NULL DEFAULT 0,
-    no_headway_count   INTEGER NOT NULL DEFAULT 0,
-    created_at         TEXT NOT NULL,
+    api_error_count       INTEGER NOT NULL DEFAULT 0,
+    no_headway_count      INTEGER NOT NULL DEFAULT 0,
+    single_departure_time TEXT,
+    created_at            TEXT NOT NULL,
     UNIQUE(route_id, hour_start)
   )`,
   `CREATE INDEX IF NOT EXISTS idx_hourly_summaries_route_time ON hourly_summaries(route_id, hour_start DESC)`,
@@ -172,6 +173,15 @@ export async function ensureSchema(): Promise<void> {
       SCHEMA_STATEMENTS.map((sql) => ({ sql, args: [] })),
       "write"
     );
+    const colInfo = await db.execute("PRAGMA table_info(hourly_summaries)");
+    const hasSingleDep = colInfo.rows.some((r) => String(r.name) === "single_departure_time");
+    if (!hasSingleDep) {
+      try {
+        await db.execute("ALTER TABLE hourly_summaries ADD COLUMN single_departure_time TEXT");
+      } catch {
+        // ignore if already added concurrently
+      }
+    }
     const now = hkNowIso();
     await db.batch(
       [

@@ -33,15 +33,15 @@ export function sanitizeColumns(raw: unknown): ColumnKey[] {
 export function formatHeadwayRange(
   minHeadway: number | null,
   maxHeadway: number | null,
-  noHeadwayCount = 0
+  singleDepartureTime?: string | null
 ): string {
   if (minHeadway === null || minHeadway === undefined || maxHeadway === null || maxHeadway === undefined) {
-    return noHeadwayCount > 0 ? "單班" : "—";
+    return singleDepartureTime ? String(singleDepartureTime) : "—";
   }
   const minRounded = Math.round(Number(minHeadway));
   const maxRounded = Math.round(Number(maxHeadway));
   if (Number.isNaN(minRounded) || Number.isNaN(maxRounded)) {
-    return noHeadwayCount > 0 ? "單班" : "—";
+    return singleDepartureTime ? String(singleDepartureTime) : "—";
   }
   if (minRounded === maxRounded) {
     return String(minRounded);
@@ -59,6 +59,7 @@ export interface RawHourlyRow {
   no_eta_count: number;
   api_error_count: number;
   no_headway_count: number;
+  single_departure_time?: string | null;
 }
 
 export interface FilteredHourlyRow {
@@ -100,7 +101,7 @@ export function filterHourlyRow(row: RawHourlyRow, visibleColumns: ColumnKey[]):
       out.headway_range = formatHeadwayRange(
         row.min_headway,
         row.max_headway,
-        Number(row.no_headway_count ?? 0)
+        row.single_departure_time
       );
     } else if (col === "avg_headway") {
       out.avg_headway = row.avg_headway === null || row.avg_headway === undefined

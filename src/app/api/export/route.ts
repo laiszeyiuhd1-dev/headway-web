@@ -58,7 +58,8 @@ export async function GET(req: NextRequest) {
       targetDate === "14d"
         ? await queryAll<RawHourlyRow>(
             `SELECT hour_start, min_headway, max_headway, avg_headway,
-                    sample_count, observation_count, no_eta_count, api_error_count, no_headway_count
+                    sample_count, observation_count, no_eta_count, api_error_count,
+                    no_headway_count, single_departure_time
              FROM hourly_summaries
              WHERE route_id = ? AND substr(hour_start, 1, 10) >= ?
              ORDER BY hour_start ASC`,
@@ -66,7 +67,8 @@ export async function GET(req: NextRequest) {
           )
         : await queryAll<RawHourlyRow>(
             `SELECT hour_start, min_headway, max_headway, avg_headway,
-                    sample_count, observation_count, no_eta_count, api_error_count, no_headway_count
+                    sample_count, observation_count, no_eta_count, api_error_count,
+                    no_headway_count, single_departure_time
              FROM hourly_summaries
              WHERE route_id = ? AND substr(hour_start, 1, 10) = ?
              ORDER BY hour_start ASC`,

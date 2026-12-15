@@ -34,9 +34,10 @@ CREATE TABLE IF NOT EXISTS hourly_summaries (
   sample_count       INTEGER NOT NULL DEFAULT 0,
   observation_count  INTEGER NOT NULL DEFAULT 0,
   no_eta_count       INTEGER NOT NULL DEFAULT 0,
-  api_error_count    INTEGER NOT NULL DEFAULT 0,
-  no_headway_count   INTEGER NOT NULL DEFAULT 0,
-  created_at         TEXT NOT NULL,
+  api_error_count       INTEGER NOT NULL DEFAULT 0,
+  no_headway_count      INTEGER NOT NULL DEFAULT 0,
+  single_departure_time TEXT,
+  created_at            TEXT NOT NULL,
   UNIQUE(route_id, hour_start)
 );
 
