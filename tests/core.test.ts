@@ -52,10 +52,11 @@ after(() => {
 });
 
 describe("Headway formatting & column filtering", () => {
-  it("formats min/max integers and collapses equal min/max", () => {
+  it("formats min/max integers, collapses equal min/max, and shows 單班 for single departure", () => {
     assert.equal(formatHeadwayRange(14.6, 20.1), "15-20");
     assert.equal(formatHeadwayRange(15.2, 14.8), "15");
-    assert.equal(formatHeadwayRange(null, 15), "—");
+    assert.equal(formatHeadwayRange(null, null, 3), "單班");
+    assert.equal(formatHeadwayRange(null, 15, 0), "—");
   });
 
   it("omits disallowed columns completely", () => {

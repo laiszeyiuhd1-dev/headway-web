@@ -30,13 +30,19 @@ export function sanitizeColumns(raw: unknown): ColumnKey[] {
   return Array.from(new Set(valid));
 }
 
-export function formatHeadwayRange(minHeadway: number | null, maxHeadway: number | null): string {
+export function formatHeadwayRange(
+  minHeadway: number | null,
+  maxHeadway: number | null,
+  noHeadwayCount = 0
+): string {
   if (minHeadway === null || minHeadway === undefined || maxHeadway === null || maxHeadway === undefined) {
-    return "—";
+    return noHeadwayCount > 0 ? "單班" : "—";
   }
   const minRounded = Math.round(Number(minHeadway));
   const maxRounded = Math.round(Number(maxHeadway));
-  if (Number.isNaN(minRounded) || Number.isNaN(maxRounded)) return "—";
+  if (Number.isNaN(minRounded) || Number.isNaN(maxRounded)) {
+    return noHeadwayCount > 0 ? "單班" : "—";
+  }
   if (minRounded === maxRounded) {
     return String(minRounded);
   }
@@ -91,7 +97,11 @@ export function filterHourlyRow(row: RawHourlyRow, visibleColumns: ColumnKey[]):
 
   for (const col of visibleColumns) {
     if (col === "headway_range") {
-      out.headway_range = formatHeadwayRange(row.min_headway, row.max_headway);
+      out.headway_range = formatHeadwayRange(
+        row.min_headway,
+        row.max_headway,
+        Number(row.no_headway_count ?? 0)
+      );
     } else if (col === "avg_headway") {
       out.avg_headway = row.avg_headway === null || row.avg_headway === undefined
         ? null
