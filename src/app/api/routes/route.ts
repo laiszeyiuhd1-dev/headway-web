@@ -22,8 +22,9 @@ export async function GET(req: NextRequest) {
           service_type: string;
           origin_tc: string;
           destination_tc: string;
+          is_joint: number;
         }>(
-          `SELECT route_id, route, bound, service_type, origin_tc, destination_tc
+          `SELECT route_id, route, bound, service_type, origin_tc, destination_tc, is_joint
            FROM route_directions
            WHERE enabled = 1 AND UPPER(route) = ?`,
           [q]
@@ -35,8 +36,9 @@ export async function GET(req: NextRequest) {
           service_type: string;
           origin_tc: string;
           destination_tc: string;
+          is_joint: number;
         }>(
-          `SELECT route_id, route, bound, service_type, origin_tc, destination_tc
+          `SELECT route_id, route, bound, service_type, origin_tc, destination_tc, is_joint
            FROM route_directions
            WHERE enabled = 1`
         );

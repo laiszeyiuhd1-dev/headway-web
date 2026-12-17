@@ -33,6 +33,7 @@ const SCHEMA_STATEMENTS = [
     destination_tc     TEXT NOT NULL DEFAULT '',
     terminal_stop_id   TEXT NOT NULL DEFAULT '',
     terminal_seq       INTEGER NOT NULL DEFAULT 1,
+    is_joint           INTEGER NOT NULL DEFAULT 0,
     enabled            INTEGER NOT NULL DEFAULT 1,
     catalog_updated_at TEXT NOT NULL
   )`,
@@ -173,6 +174,15 @@ export async function ensureSchema(): Promise<void> {
       SCHEMA_STATEMENTS.map((sql) => ({ sql, args: [] })),
       "write"
     );
+    const routeColInfo = await db.execute("PRAGMA table_info(route_directions)");
+    const hasIsJoint = routeColInfo.rows.some((r) => String(r.name) === "is_joint");
+    if (!hasIsJoint) {
+      try {
+        await db.execute("ALTER TABLE route_directions ADD COLUMN is_joint INTEGER NOT NULL DEFAULT 0");
+      } catch {
+        // ignore if already added concurrently
+      }
+    }
     const colInfo = await db.execute("PRAGMA table_info(hourly_summaries)");
     const hasSingleDep = colInfo.rows.some((r) => String(r.name) === "single_departure_time");
     if (!hasSingleDep) {

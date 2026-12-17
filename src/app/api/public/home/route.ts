@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
 
     if (settings.demo_route_id) {
       const routeRow = await queryOne<Record<string, unknown>>(
-        `SELECT route_id, route, bound, service_type, origin_tc, destination_tc
+        `SELECT route_id, route, bound, service_type, origin_tc, destination_tc, is_joint
          FROM route_directions WHERE route_id = ?`,
         [settings.demo_route_id]
       );

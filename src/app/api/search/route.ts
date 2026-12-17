@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
     }
 
     const routeInfo = await queryOne<Record<string, unknown>>(
-      `SELECT route_id, route, bound, service_type, origin_tc, destination_tc
+      `SELECT route_id, route, bound, service_type, origin_tc, destination_tc, is_joint
        FROM route_directions WHERE route_id = ?`,
       [routeId]
     );
@@ -102,10 +102,10 @@ export async function POST(req: NextRequest) {
 
     const rows = rawRows.map((r) => filterHourlyRow(r, visibleColumns));
 
-    let unlockedToday: { route_id: string; route: string; bound: string; service_type: string; target_date: string }[] = [];
+    let unlockedToday: { route_id: string; route: string; bound: string; service_type: string; is_joint: number; target_date: string }[] = [];
     if (ctx.settings.deduplicate_daily_search && ctx.user.role !== "admin") {
       unlockedToday = await queryAll(
-        `SELECT DISTINCT l.route_id, d.route, d.bound, d.service_type, l.target_date
+        `SELECT DISTINCT l.route_id, d.route, d.bound, d.service_type, d.is_joint, l.target_date
          FROM search_usage_logs l
          JOIN route_directions d ON d.route_id = l.route_id
          WHERE l.user_id = ? AND l.usage_date = ? AND l.created_at >= ?

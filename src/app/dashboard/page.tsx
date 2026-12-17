@@ -31,6 +31,7 @@ interface RouteDirection {
   service_type: string;
   origin_tc: string;
   destination_tc: string;
+  is_joint?: number | boolean;
 }
 
 interface SearchRow {
@@ -52,6 +53,7 @@ interface UnlockedItem {
   route: string;
   bound: string;
   service_type: string;
+  is_joint?: number | boolean;
   target_date: string;
 }
 
@@ -298,11 +300,16 @@ export default function DashboardPage() {
                     }`}
                   >
                     <div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-sm font-bold text-slate-900">{r.route}</span>
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
                           {r.bound === "O" ? "去程" : "回程"} · 服務 {r.service_type}
                         </span>
+                        {Boolean(r.is_joint) && (
+                          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 ring-1 ring-amber-200/80">
+                            聯營・單邊班次
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 text-xs text-slate-500">
                         {r.origin_tc} → {r.destination_tc}
@@ -319,11 +326,18 @@ export default function DashboardPage() {
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
-              <h2 className="text-base font-bold text-slate-900">
-                {selectedRoute
-                  ? `${selectedRoute.route} · ${selectedRoute.bound === "O" ? "去程" : "回程"} · 服務 ${selectedRoute.service_type}`
-                  : "請從左側選擇一條路線方向"}
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-bold text-slate-900">
+                  {selectedRoute
+                    ? `${selectedRoute.route} · ${selectedRoute.bound === "O" ? "去程" : "回程"} · 服務 ${selectedRoute.service_type}`
+                    : "請從左側選擇一條路線方向"}
+                </h2>
+                {Boolean(result?.route?.is_joint ?? selectedRoute?.is_joint) && (
+                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">
+                    聯營線・僅統計單邊班次
+                  </span>
+                )}
+              </div>
               {selectedRoute && (
                 <p className="text-xs text-slate-500">
                   {selectedRoute.origin_tc} → {selectedRoute.destination_tc}
@@ -411,6 +425,7 @@ export default function DashboardPage() {
                             service_type: item.service_type,
                             origin_tc: "",
                             destination_tc: "",
+                            is_joint: item.is_joint,
                           };
                           setSelectedRoute(targetRoute);
                           if (item.target_date === "14d") {
@@ -429,6 +444,12 @@ export default function DashboardPage() {
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {Boolean(result?.route?.is_joint ?? selectedRoute?.is_joint) && !searchError && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900">
+              此路線屬聯營路線，下表<span className="font-semibold">僅統計其中一間營運商之班次</span>；顯示「—」或僅顯示開出時間的時段可能由另一聯營公司營運，交替開出時段的實際聯合班次亦會比下表更密。
             </div>
           )}
 

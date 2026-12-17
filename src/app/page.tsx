@@ -20,6 +20,7 @@ interface HomePayload {
       service_type: string;
       origin_tc: string;
       destination_tc: string;
+      is_joint?: number | boolean;
     };
     visible_columns: ColumnKey[];
     rows: Record<string, string | number | null>[];
@@ -213,11 +214,18 @@ export default function HomePage() {
           <div>
             <h2 className="text-base font-bold text-slate-900">示範路線數據（昨日）</h2>
             {home?.demo ? (
-              <p className="mt-0.5 text-xs text-slate-500">
-                路線 {home.demo.route.route} ·{" "}
-                {home.demo.route.bound === "O" ? "去程" : "回程"} · 服務{" "}
-                {home.demo.route.service_type}（{home.demo.route.origin_tc} →{" "}
-                {home.demo.route.destination_tc}）· 日期 {home.demo.date}
+              <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                <span>
+                  路線 {home.demo.route.route} ·{" "}
+                  {home.demo.route.bound === "O" ? "去程" : "回程"} · 服務{" "}
+                  {home.demo.route.service_type}（{home.demo.route.origin_tc} →{" "}
+                  {home.demo.route.destination_tc}）· 日期 {home.demo.date}
+                </span>
+                {Boolean(home.demo.route.is_joint) && (
+                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200">
+                    聯營線・僅統計單邊班次
+                  </span>
+                )}
               </p>
             ) : (
               <p className="mt-0.5 text-xs text-slate-400">管理員尚未指定示範路線</p>
@@ -232,6 +240,12 @@ export default function HomePage() {
             </Link>
           )}
         </div>
+
+        {Boolean(home?.demo?.route?.is_joint) && (
+          <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900">
+            此示範路線屬聯營路線，下表<span className="font-semibold">僅統計其中一間營運商之班次</span>；顯示「—」或僅顯示開出時間的時段可能由另一聯營公司營運。
+          </div>
+        )}
 
         {home?.demo && home.demo.visible_columns.length > 0 ? (
           <div className="overflow-x-auto">
