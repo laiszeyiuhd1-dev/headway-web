@@ -1,7 +1,38 @@
+import type { Transaction } from "@libsql/client";
 import { resolveExpiredTier, type UserRecord } from "./auth";
 import { ensureSchema, getDb } from "./db";
 import { getDefaultTierKey, getSiteSettings, getTierConfig, type TierConfig } from "./settings";
 import { hkNowIso, hkToday, hkWeekdayKey, isWithinLookback } from "./time";
+
+async function recordSearchUsage(
+  tx: Transaction,
+  params: {
+    userId: string;
+    usageDate: string;
+    routeId: string;
+    targetDate: string;
+    isAdmin: boolean;
+    nowIso: string;
+  }
+) {
+  const isAdminInt = params.isAdmin ? 1 : 0;
+  const countedInt = params.isAdmin ? 0 : 1;
+  await tx.execute({
+    sql: `INSERT INTO search_usage_logs (user_id, usage_date, route_id, target_date, is_admin, counted, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    args: [params.userId, params.usageDate, params.routeId, params.targetDate, isAdminInt, countedInt, params.nowIso],
+  });
+  await tx.execute({
+    sql: `INSERT INTO search_usage_daily_stats (usage_date, member_searches, admin_searches, total_searches, updated_at)
+          VALUES (?, ?, ?, 1, ?)
+          ON CONFLICT(usage_date) DO UPDATE SET
+            member_searches = member_searches + excluded.member_searches,
+            admin_searches = admin_searches + excluded.admin_searches,
+            total_searches = total_searches + 1,
+            updated_at = excluded.updated_at`,
+    args: [params.usageDate, countedInt, isAdminInt, params.nowIso],
+  });
+}
 
 export type QuotaFailureReason =
   | "ACCOUNT_DISABLED"
@@ -72,10 +103,13 @@ export async function consumeSearchQuota(params: {
     // Admins bypass quota deduction; still log non-CSV queries for audit.
     if (user.role === "admin") {
       if (!params.forCsv) {
-        await tx.execute({
-          sql: `INSERT INTO search_usage_logs (user_id, usage_date, route_id, target_date, is_admin, counted, created_at)
-                VALUES (?, ?, ?, ?, 1, 0, ?)`,
-          args: [user.id, todayHk, params.routeId, params.targetDate, nowIso],
+        await recordSearchUsage(tx, {
+          userId: user.id,
+          usageDate: todayHk,
+          routeId: params.routeId,
+          targetDate: params.targetDate,
+          isAdmin: true,
+          nowIso,
         });
       }
       await tx.commit();
@@ -125,10 +159,13 @@ export async function consumeSearchQuota(params: {
       }
     }
 
-    await tx.execute({
-      sql: `INSERT INTO search_usage_logs (user_id, usage_date, route_id, target_date, is_admin, counted, created_at)
-            VALUES (?, ?, ?, ?, 0, 1, ?)`,
-      args: [user.id, todayHk, params.routeId, params.targetDate, nowIso],
+    await recordSearchUsage(tx, {
+      userId: user.id,
+      usageDate: todayHk,
+      routeId: params.routeId,
+      targetDate: params.targetDate,
+      isAdmin: false,
+      nowIso,
     });
 
     await tx.commit();

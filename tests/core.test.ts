@@ -17,7 +17,7 @@ import { buildHourlyCsv, filterHourlyRow, formatHeadwayRange } from "../src/lib/
 import { consumeSearchQuota } from "../src/lib/quota";
 import { compareBusRoute } from "../src/lib/route-sort";
 import { getSearchVolumeStats } from "../src/lib/search-stats";
-import { hkMonthStart, hkWeekdayKey, hkWeekStart, hkYesterday } from "../src/lib/time";
+import { hkMonthStart, hkToday, hkWeekdayKey, hkWeekStart, hkYesterday } from "../src/lib/time";
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "kmb-web-tests-"));
 let testCounter = 0;
@@ -293,7 +293,7 @@ describe("Admin daily / weekly / monthly search volume stats", () => {
     const u2 = (await registerMemberWithEmail({ email: "s2@example.com", password: "Password123!", headers })).user!;
     const adm = (await registerMemberWithEmail({ email: "adm@example.com", password: "Password123!", headers })).user!;
 
-    // Seed searches across today (2026-12-19), earlier this week (2026-12-15), earlier this month (2026-12-05), and previous month (2026-11-28)
+    // Seed historical searches across 2025-06 (archived later), 2026-11-28, 2026-12-05, 2026-12-15, and 2026-12-19
     const rows: [string, string, string, string, number, number][] = [
       [u1.id, "2026-12-19", "1A__O__1", "2026-12-18", 0, 1],
       [u1.id, "2026-12-19", "2A__O__1", "2026-12-18", 0, 1],
@@ -302,6 +302,7 @@ describe("Admin daily / weekly / monthly search volume stats", () => {
       [u2.id, "2026-12-15", "2A__O__1", "2026-12-14", 0, 1],
       [u2.id, "2026-12-05", "1A__O__1", "2026-12-04", 0, 1],
       [u1.id, "2026-11-28", "1A__O__1", "2026-11-27", 0, 1],
+      [u1.id, "2025-06-10", "1A__O__1", "2025-06-09", 0, 1],
     ];
     for (const [uid, usageDate, routeId, targetDate, isAdmin, counted] of rows) {
       await execSql(
@@ -310,6 +311,10 @@ describe("Admin daily / weekly / monthly search volume stats", () => {
         [uid, usageDate, routeId, targetDate, isAdmin, counted, `${usageDate}T10:00:00+08:00`]
       );
     }
+
+    // Re-run ensureSchema migration to backfill historical search_usage_logs into search_usage_daily_stats
+    setDbForTest(client);
+    await ensureSchema();
 
     const stats = await getSearchVolumeStats("2026-12-19");
     assert.equal(stats.today.member_searches, 2);
@@ -324,6 +329,11 @@ describe("Admin daily / weekly / monthly search volume stats", () => {
     assert.equal(stats.this_month.start_date, "2026-12-01");
     assert.equal(stats.this_month.member_searches, 5);
     assert.equal(stats.this_month.unique_members, 2);
+
+    assert.equal(stats.all_time.start_date, "2025-06-10");
+    assert.equal(stats.all_time.member_searches, 7);
+    assert.equal(stats.all_time.admin_searches, 1);
+    assert.equal(stats.all_time.total_searches, 8);
 
     assert.deepEqual(
       stats.daily.map((d) => [d.period, d.member_searches]),
@@ -342,12 +352,29 @@ describe("Admin daily / weekly / monthly search volume stats", () => {
         ["2026-11-23 ~ 2026-11-29", 1, 1],
       ]
     );
+
+    // Simulate >365d raw log pruning: 2025-06 raw log is gone, yet permanent monthly & all-time counts stay intact
+    await execSql("DELETE FROM search_usage_logs WHERE usage_date < '2025-12-20'");
+    const afterPrune = await getSearchVolumeStats("2026-12-19");
+    assert.equal(afterPrune.all_time.member_searches, 7);
     assert.deepEqual(
-      stats.monthly.map((m) => [m.period, m.member_searches, m.unique_members]),
+      afterPrune.monthly.map((m) => [m.period, m.member_searches, m.unique_members]),
       [
         ["2026-12", 5, 2],
         ["2026-11", 1, 1],
+        ["2025-06", 1, null],
       ]
     );
+
+    // Live search via consumeSearchQuota atomically updates search_usage_daily_stats
+    const todayLive = hkToday();
+    const qLive = await consumeSearchQuota({ user: u1, routeId: "1A__O__1", targetDate: hkYesterday() });
+    assert.equal(qLive.allowed, true);
+    const liveDailyRow = await queryOne<{ member_searches: number; total_searches: number }>(
+      "SELECT member_searches, total_searches FROM search_usage_daily_stats WHERE usage_date = ?",
+      [todayLive]
+    );
+    assert.ok(Number(liveDailyRow?.member_searches ?? 0) >= 1);
+    assert.ok(Number(liveDailyRow?.total_searches ?? 0) >= 1);
   });
 });

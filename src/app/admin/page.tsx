@@ -380,25 +380,29 @@ export default function AdminPage() {
           {(() => {
             const sv = analytics.search_volume as
               | {
-                  today: { start_date: string; end_date: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number };
-                  this_week: { start_date: string; end_date: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number };
-                  this_month: { start_date: string; end_date: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number };
-                  daily: { period: string; label: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number }[];
-                  weekly: { period: string; label: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number }[];
-                  monthly: { period: string; label: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number }[];
+                  today: { start_date: string; end_date: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number | null };
+                  this_week: { start_date: string; end_date: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number | null };
+                  this_month: { start_date: string; end_date: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number | null };
+                  all_time?: { start_date: string; end_date: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number | null };
+                  daily: { period: string; label: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number | null }[];
+                  weekly: { period: string; label: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number | null }[];
+                  monthly: { period: string; label: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number | null }[];
                 }
               | undefined;
             if (!sv) return null;
             const cards = [
-              { title: "今日搜尋次數", data: sv.today, rangeText: sv.today.start_date },
-              { title: "本週搜尋次數", data: sv.this_week, rangeText: `${sv.this_week.start_date} ~ ${sv.this_week.end_date}` },
-              { title: "本月搜尋次數", data: sv.this_month, rangeText: `${sv.this_month.start_date} ~ ${sv.this_month.end_date}` },
+              { title: "今日搜尋次數", data: sv.today, rangeText: sv.today.start_date, isAllTime: false },
+              { title: "本週搜尋次數", data: sv.this_week, rangeText: `${sv.this_week.start_date} ~ ${sv.this_week.end_date}`, isAllTime: false },
+              { title: "本月搜尋次數", data: sv.this_month, rangeText: `${sv.this_month.start_date} ~ ${sv.this_month.end_date}`, isAllTime: false },
+              ...(sv.all_time
+                ? [{ title: "開站至今累計搜尋", data: sv.all_time, rangeText: `自 ${sv.all_time.start_date} 起`, isAllTime: true }]
+                : []),
             ];
             const volumeRows = sv[volumeGranularity] || [];
             const periodHeading = volumeGranularity === "daily" ? "日期" : volumeGranularity === "weekly" ? "週期（週一至週日）" : "月份";
             return (
               <>
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   {cards.map((c) => (
                     <section key={c.title} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                       <div className="flex items-center justify-between gap-2">
@@ -410,7 +414,8 @@ export default function AdminPage() {
                         <span className="text-xs text-slate-500">次會員有效搜尋</span>
                       </div>
                       <div className="mt-1.5 text-[11px] text-slate-500">
-                        活躍會員 {c.data.unique_members} 人 · 管理員測試 {c.data.admin_searches} 次（合計 {c.data.total_searches} 次）
+                        {c.isAllTime ? "永久累計保留 · " : `活躍會員 ${c.data.unique_members ?? 0} 人 · `}
+                        管理員測試 {c.data.admin_searches} 次（合計 {c.data.total_searches} 次）
                       </div>
                     </section>
                   ))}
@@ -424,7 +429,7 @@ export default function AdminPage() {
                         [
                           ["daily", "每日（近 30 天）"],
                           ["weekly", "每週（近 12 週）"],
-                          ["monthly", "每月（近 12 個月）"],
+                          ["monthly", "每月（永久累計）"],
                         ] as ["daily" | "weekly" | "monthly", string][]
                       ).map(([key, label]) => (
                         <button
@@ -467,7 +472,7 @@ export default function AdminPage() {
                               <td className="py-2 font-bold text-sky-700">{row.member_searches}</td>
                               <td className="py-2 text-slate-500">{row.admin_searches}</td>
                               <td className="py-2">{row.total_searches}</td>
-                              <td className="py-2">{row.unique_members}</td>
+                              <td className="py-2">{row.unique_members === null ? "—" : row.unique_members}</td>
                             </tr>
                           ))
                         )}

@@ -128,6 +128,13 @@ const SCHEMA_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_search_usage_user_date ON search_usage_logs(user_id, usage_date, created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_search_usage_popular ON search_usage_logs(usage_date, route_id) WHERE is_admin = 0 AND counted = 1`,
   `CREATE INDEX IF NOT EXISTS idx_search_usage_created_at ON search_usage_logs(created_at)`,
+  `CREATE TABLE IF NOT EXISTS search_usage_daily_stats (
+    usage_date      TEXT PRIMARY KEY,
+    member_searches INTEGER NOT NULL DEFAULT 0,
+    admin_searches  INTEGER NOT NULL DEFAULT 0,
+    total_searches  INTEGER NOT NULL DEFAULT 0,
+    updated_at      TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS login_logs (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -193,6 +200,23 @@ export async function ensureSchema(): Promise<void> {
       }
     }
     const now = hkNowIso();
+    const dailyStatsExists = await db.execute("SELECT 1 FROM search_usage_daily_stats LIMIT 1");
+    if (dailyStatsExists.rows.length === 0) {
+      await db.execute({
+        sql: `INSERT OR IGNORE INTO search_usage_daily_stats (
+                usage_date, member_searches, admin_searches, total_searches, updated_at
+              )
+              SELECT
+                usage_date,
+                COALESCE(SUM(CASE WHEN is_admin = 0 AND counted = 1 THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN is_admin = 1 THEN 1 ELSE 0 END), 0),
+                COUNT(*),
+                ?
+              FROM search_usage_logs
+              GROUP BY usage_date`,
+        args: [now],
+      });
+    }
     await db.batch(
       [
         {
