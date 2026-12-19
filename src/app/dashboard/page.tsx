@@ -81,6 +81,9 @@ export default function DashboardPage() {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [queryText, setQueryText] = useState("");
   const [routes, setRoutes] = useState<RouteDirection[]>([]);
+  const [loadingRoutes, setLoadingRoutes] = useState(false);
+  const [hasSearchedRoutes, setHasSearchedRoutes] = useState(false);
+  const [routeSearchHint, setRouteSearchHint] = useState("");
   const [selectedRoute, setSelectedRoute] = useState<RouteDirection | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>(() => hkPastDates(1)[0]);
   const [viewMode, setViewMode] = useState<"single" | "14d">("single");
@@ -112,16 +115,29 @@ export default function DashboardPage() {
       .catch(() => router.replace("/login"));
   }, [router]);
 
-  useEffect(() => {
+  async function handleSearchRoutes(e: React.FormEvent) {
+    e.preventDefault();
     if (!me?.authenticated || me.blockedByPrivateMode) return;
-    const timer = setTimeout(() => {
-      fetch(`/api/routes?q=${encodeURIComponent(queryText)}`)
-        .then((r) => r.json())
-        .then((d) => setRoutes(d.routes || []))
-        .catch(() => {});
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [queryText, me]);
+    const trimmed = queryText.trim();
+    if (!trimmed) {
+      setRouteSearchHint("請輸入路線號碼後再按送出");
+      setHasSearchedRoutes(false);
+      setRoutes([]);
+      return;
+    }
+    setLoadingRoutes(true);
+    setRouteSearchHint("");
+    try {
+      const resp = await fetch(`/api/routes?q=${encodeURIComponent(trimmed)}`);
+      const d = await resp.json();
+      setRoutes(d.routes || []);
+      setHasSearchedRoutes(true);
+    } catch {
+      setRouteSearchHint("搜尋路線失敗，請重試");
+    } finally {
+      setLoadingRoutes(false);
+    }
+  }
 
   const dateOptions = useMemo(() => {
     const maxDays = me?.permissions?.max_lookback_days || 14;
@@ -193,7 +209,14 @@ export default function DashboardPage() {
   const matrixData = useMemo(() => {
     if (!result || result.mode !== "14d") return null;
     const dates = Array.from(new Set(result.rows.map((r) => r.date))).sort();
-    const hours = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, "0")}:00`);
+    const hours = Array.from({ length: 24 }, (_, i) => {
+      const start = String(i).padStart(2, "0");
+      const end = String((i + 1) % 24).padStart(2, "0");
+      return {
+        key: `${start}:00`,
+        label: `${start}:00–${end}:00`,
+      };
+    });
     const cellMap = new Map<string, SearchRow>();
     for (const r of result.rows) {
       cellMap.set(`${r.hour}::${r.date}`, r);
@@ -273,53 +296,67 @@ export default function DashboardPage() {
         {/* Left: Route Direction Selector */}
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="mb-2 text-sm font-bold text-slate-900">1. 搜尋並選擇路線方向</h2>
-          <input
-            type="text"
-            value={queryText}
-            onChange={(e) => setQueryText(e.target.value)}
-            placeholder="輸入精準路線號碼（如 1、1A、968）"
-            className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-600"
-          />
-          <div className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-100">
-            {routes.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400">沒有符合的路線方向</div>
-            ) : (
-              routes.map((r) => {
-                const active = selectedRoute?.route_id === r.route_id;
-                return (
-                  <button
-                    key={r.route_id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedRoute(r);
-                      const target = viewMode === "14d" ? "14d" : selectedDate;
-                      executeSearch(r, target);
-                    }}
-                    className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition ${
-                      active ? "bg-sky-50" : "hover:bg-slate-50"
-                    }`}
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-bold text-slate-900">{r.route}</span>
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
-                          {r.bound === "O" ? "去程" : "回程"} · 服務 {r.service_type}
-                        </span>
-                        {Boolean(r.is_joint) && (
-                          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 ring-1 ring-amber-200/80">
-                            聯營・單邊班次
+          <form onSubmit={handleSearchRoutes} className="mb-3 flex gap-2">
+            <input
+              type="text"
+              value={queryText}
+              onChange={(e) => setQueryText(e.target.value)}
+              placeholder="輸入精準路線號碼（如 1、1A、968）"
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-600"
+            />
+            <button
+              type="submit"
+              disabled={loadingRoutes}
+              className="shrink-0 rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-60"
+            >
+              {loadingRoutes ? "搜尋中…" : "送出"}
+            </button>
+          </form>
+          {routeSearchHint && (
+            <p className="mb-2 text-xs text-amber-700">{routeSearchHint}</p>
+          )}
+          {hasSearchedRoutes && (
+            <div className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-100">
+              {routes.length === 0 ? (
+                <div className="p-6 text-center text-xs text-slate-400">沒有符合的路線方向</div>
+              ) : (
+                routes.map((r) => {
+                  const active = selectedRoute?.route_id === r.route_id;
+                  return (
+                    <button
+                      key={r.route_id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedRoute(r);
+                        const target = viewMode === "14d" ? "14d" : selectedDate;
+                        executeSearch(r, target);
+                      }}
+                      className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition ${
+                        active ? "bg-sky-50" : "hover:bg-slate-50"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-sm font-bold text-slate-900">{r.route}</span>
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
+                            {r.bound === "O" ? "去程" : "回程"} · 服務 {r.service_type}
                           </span>
-                        )}
+                          {Boolean(r.is_joint) && (
+                            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 ring-1 ring-amber-200/80">
+                              聯營・單邊班次
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 text-xs text-slate-500">
+                          {r.origin_tc} → {r.destination_tc}
+                        </div>
                       </div>
-                      <div className="mt-0.5 text-xs text-slate-500">
-                        {r.origin_tc} → {r.destination_tc}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
         </section>
 
         {/* Right: Results Panel */}
@@ -504,12 +541,12 @@ export default function DashboardPage() {
                     </thead>
                     <tbody>
                       {matrixData.hours.map((hh) => (
-                        <tr key={hh} className="border-b border-slate-100 hover:bg-slate-50/60">
+                        <tr key={hh.key} className="border-b border-slate-100 hover:bg-slate-50/60">
                           <td className="sticky left-0 whitespace-nowrap bg-white px-2.5 py-1.5 text-left font-medium text-slate-700">
-                            {hh}
+                            {hh.label}
                           </td>
                           {matrixData.dates.map((d) => {
-                            const cell = matrixData.cellMap.get(`${hh}::${d}`);
+                            const cell = matrixData.cellMap.get(`${hh.key}::${d}`);
                             const val = cell ? cell[matrixData.primaryKey] : null;
                             return (
                               <td key={d} className="whitespace-nowrap px-2.5 py-1.5 text-slate-800">
