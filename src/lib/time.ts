@@ -39,6 +39,20 @@ export function hkYesterday(): string {
   return hkDateDaysAgo(1);
 }
 
+export function hkWeekStart(fromDateStr?: string): string {
+  const baseStr = fromDateStr || hkToday();
+  const base = new Date(`${baseStr}T12:00:00+08:00`);
+  const diffToMonday = (base.getUTCDay() + 6) % 7;
+  base.setUTCDate(base.getUTCDate() - diffToMonday);
+  const p = getHkParts(base);
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+export function hkMonthStart(fromDateStr?: string): string {
+  const baseStr = fromDateStr || hkToday();
+  return `${baseStr.slice(0, 7)}-01`;
+}
+
 export function hkNowIso(): string {
   const p = getHkParts();
   const hour = p.hour === "24" ? "00" : p.hour;

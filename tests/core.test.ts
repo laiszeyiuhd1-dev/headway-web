@@ -16,7 +16,8 @@ import { extractClientIp, parseUserAgent } from "../src/lib/device";
 import { buildHourlyCsv, filterHourlyRow, formatHeadwayRange } from "../src/lib/headway";
 import { consumeSearchQuota } from "../src/lib/quota";
 import { compareBusRoute } from "../src/lib/route-sort";
-import { hkWeekdayKey, hkYesterday } from "../src/lib/time";
+import { getSearchVolumeStats } from "../src/lib/search-stats";
+import { hkMonthStart, hkWeekdayKey, hkWeekStart, hkYesterday } from "../src/lib/time";
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "kmb-web-tests-"));
 let testCounter = 0;
@@ -275,6 +276,78 @@ describe("Bus route numeric sorting", () => {
     assert.deepEqual(
       input.map((r) => `${r.route}:${r.bound}`),
       ["1:O", "1A:O", "1A:I", "2:O", "10:O", "101:O", "A31:O"]
+    );
+  });
+});
+
+describe("Admin daily / weekly / monthly search volume stats", () => {
+  it("computes HKT week/month anchors and aggregates daily, weekly, and monthly searches", async () => {
+    // 2026-12-19 is a Saturday; Monday of that week is 2026-12-14.
+    assert.equal(hkWeekStart("2026-12-19"), "2026-12-14");
+    assert.equal(hkWeekStart("2026-12-20"), "2026-12-14");
+    assert.equal(hkWeekStart("2026-12-14"), "2026-12-14");
+    assert.equal(hkMonthStart("2026-12-19"), "2026-12-01");
+
+    const headers = new Headers({ "x-nf-client-connection-ip": "10.0.0.1" });
+    const u1 = (await registerMemberWithEmail({ email: "s1@example.com", password: "Password123!", headers })).user!;
+    const u2 = (await registerMemberWithEmail({ email: "s2@example.com", password: "Password123!", headers })).user!;
+    const adm = (await registerMemberWithEmail({ email: "adm@example.com", password: "Password123!", headers })).user!;
+
+    // Seed searches across today (2026-12-19), earlier this week (2026-12-15), earlier this month (2026-12-05), and previous month (2026-11-28)
+    const rows: [string, string, string, string, number, number][] = [
+      [u1.id, "2026-12-19", "1A__O__1", "2026-12-18", 0, 1],
+      [u1.id, "2026-12-19", "2A__O__1", "2026-12-18", 0, 1],
+      [adm.id, "2026-12-19", "1A__O__1", "2026-12-18", 1, 0],
+      [u1.id, "2026-12-15", "1A__O__1", "2026-12-14", 0, 1],
+      [u2.id, "2026-12-15", "2A__O__1", "2026-12-14", 0, 1],
+      [u2.id, "2026-12-05", "1A__O__1", "2026-12-04", 0, 1],
+      [u1.id, "2026-11-28", "1A__O__1", "2026-11-27", 0, 1],
+    ];
+    for (const [uid, usageDate, routeId, targetDate, isAdmin, counted] of rows) {
+      await execSql(
+        `INSERT INTO search_usage_logs (user_id, usage_date, route_id, target_date, is_admin, counted, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [uid, usageDate, routeId, targetDate, isAdmin, counted, `${usageDate}T10:00:00+08:00`]
+      );
+    }
+
+    const stats = await getSearchVolumeStats("2026-12-19");
+    assert.equal(stats.today.member_searches, 2);
+    assert.equal(stats.today.admin_searches, 1);
+    assert.equal(stats.today.total_searches, 3);
+    assert.equal(stats.today.unique_members, 1);
+
+    assert.equal(stats.this_week.start_date, "2026-12-14");
+    assert.equal(stats.this_week.member_searches, 4);
+    assert.equal(stats.this_week.unique_members, 2);
+
+    assert.equal(stats.this_month.start_date, "2026-12-01");
+    assert.equal(stats.this_month.member_searches, 5);
+    assert.equal(stats.this_month.unique_members, 2);
+
+    assert.deepEqual(
+      stats.daily.map((d) => [d.period, d.member_searches]),
+      [
+        ["2026-12-19", 2],
+        ["2026-12-15", 2],
+        ["2026-12-05", 1],
+        ["2026-11-28", 1],
+      ]
+    );
+    assert.deepEqual(
+      stats.weekly.map((w) => [w.label, w.member_searches, w.unique_members]),
+      [
+        ["2026-12-14 ~ 2026-12-20", 4, 2],
+        ["2026-11-30 ~ 2026-12-06", 1, 1],
+        ["2026-11-23 ~ 2026-11-29", 1, 1],
+      ]
+    );
+    assert.deepEqual(
+      stats.monthly.map((m) => [m.period, m.member_searches, m.unique_members]),
+      [
+        ["2026-12", 5, 2],
+        ["2026-11", 1, 1],
+      ]
     );
   });
 });

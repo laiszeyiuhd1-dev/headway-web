@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-guard";
 import { queryAll } from "@/lib/db";
+import { getSearchVolumeStats } from "@/lib/search-stats";
 import { hkDateDaysAgo, hkDateDaysAhead, hkNowIso, hkToday } from "@/lib/time";
 
 export async function GET(req: NextRequest) {
@@ -21,6 +22,7 @@ export async function GET(req: NextRequest) {
     tierBreakdown,
     expiringSoon,
     recentSyncs,
+    searchVolume,
   ] = await Promise.all([
     queryAll(
       `SELECT d.route, COUNT(*) AS searches, COUNT(DISTINCT l.user_id) AS unique_users
@@ -84,11 +86,13 @@ export async function GET(req: NextRequest) {
        ORDER BY id DESC
        LIMIT 14`
     ),
+    getSearchVolumeStats(today),
   ]);
 
   return NextResponse.json({
     days,
     today,
+    search_volume: searchVolume,
     top_routes: topRoutes,
     top_directions: topDirections,
     active_users: activeUsers,

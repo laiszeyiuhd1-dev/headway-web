@@ -53,6 +53,7 @@ export default function AdminPage() {
 
   // Analytics state
   const [analyticsDays, setAnalyticsDays] = useState(7);
+  const [volumeGranularity, setVolumeGranularity] = useState<"daily" | "weekly" | "monthly">("daily");
   const [analytics, setAnalytics] = useState<Record<string, unknown> | null>(null);
 
   // Settings state
@@ -375,6 +376,108 @@ export default function AdminPage() {
               立即執行過期降級與資料清理
             </button>
           </div>
+
+          {(() => {
+            const sv = analytics.search_volume as
+              | {
+                  today: { start_date: string; end_date: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number };
+                  this_week: { start_date: string; end_date: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number };
+                  this_month: { start_date: string; end_date: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number };
+                  daily: { period: string; label: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number }[];
+                  weekly: { period: string; label: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number }[];
+                  monthly: { period: string; label: string; member_searches: number; admin_searches: number; total_searches: number; unique_members: number }[];
+                }
+              | undefined;
+            if (!sv) return null;
+            const cards = [
+              { title: "今日搜尋次數", data: sv.today, rangeText: sv.today.start_date },
+              { title: "本週搜尋次數", data: sv.this_week, rangeText: `${sv.this_week.start_date} ~ ${sv.this_week.end_date}` },
+              { title: "本月搜尋次數", data: sv.this_month, rangeText: `${sv.this_month.start_date} ~ ${sv.this_month.end_date}` },
+            ];
+            const volumeRows = sv[volumeGranularity] || [];
+            const periodHeading = volumeGranularity === "daily" ? "日期" : volumeGranularity === "weekly" ? "週期（週一至週日）" : "月份";
+            return (
+              <>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  {cards.map((c) => (
+                    <section key={c.title} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-xs font-semibold text-slate-500">{c.title}</h2>
+                        <span className="text-[11px] text-slate-400">{c.rangeText}</span>
+                      </div>
+                      <div className="mt-2 flex items-baseline gap-2">
+                        <span className="text-2xl font-bold text-slate-900">{c.data.member_searches}</span>
+                        <span className="text-xs text-slate-500">次會員有效搜尋</span>
+                      </div>
+                      <div className="mt-1.5 text-[11px] text-slate-500">
+                        活躍會員 {c.data.unique_members} 人 · 管理員測試 {c.data.admin_searches} 次（合計 {c.data.total_searches} 次）
+                      </div>
+                    </section>
+                  ))}
+                </div>
+
+                <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-bold text-slate-900">每日／每週／每月搜尋次數統計</h2>
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                      {(
+                        [
+                          ["daily", "每日（近 30 天）"],
+                          ["weekly", "每週（近 12 週）"],
+                          ["monthly", "每月（近 12 個月）"],
+                        ] as ["daily" | "weekly" | "monthly", string][]
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setVolumeGranularity(key)}
+                          className={`rounded-md px-3 py-1 font-semibold ${
+                            volumeGranularity === key
+                              ? "bg-white text-sky-700 shadow-xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="max-h-72 overflow-y-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="sticky top-0 bg-white">
+                        <tr className="border-b border-slate-200 text-slate-500">
+                          <th className="py-2">{periodHeading}</th>
+                          <th className="py-2">會員搜尋次數</th>
+                          <th className="py-2">管理員測試</th>
+                          <th className="py-2">合計查詢</th>
+                          <th className="py-2">獨立活躍會員</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {volumeRows.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="py-6 text-center text-slate-400">
+                              暫無搜尋紀錄
+                            </td>
+                          </tr>
+                        ) : (
+                          volumeRows.map((row) => (
+                            <tr key={row.period} className="border-b border-slate-100">
+                              <td className="py-2 font-semibold text-slate-800">{row.label}</td>
+                              <td className="py-2 font-bold text-sky-700">{row.member_searches}</td>
+                              <td className="py-2 text-slate-500">{row.admin_searches}</td>
+                              <td className="py-2">{row.total_searches}</td>
+                              <td className="py-2">{row.unique_members}</td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              </>
+            );
+          })()}
 
           <div className="grid gap-4 md:grid-cols-2">
             {/* Top Routes */}

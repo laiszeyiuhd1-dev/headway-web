@@ -9,6 +9,7 @@ export async function runDailyMaintenance() {
   const defaultTier = await getDefaultTierKey();
   const summaryCutoffDate = hkDateDaysAgo(14);
   const logCutoffIso = hkDateDaysAgo(30) + "T00:00:00+08:00";
+  const usageLogCutoffIso = hkDateDaysAgo(365) + "T00:00:00+08:00";
 
   const results = await db.batch(
     [
@@ -27,7 +28,7 @@ export async function runDailyMaintenance() {
       },
       {
         sql: "DELETE FROM search_usage_logs WHERE created_at < ?",
-        args: [logCutoffIso],
+        args: [usageLogCutoffIso],
       },
       {
         sql: "DELETE FROM login_logs WHERE created_at < ?",
