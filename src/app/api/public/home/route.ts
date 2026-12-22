@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth";
 import { queryAll, queryOne } from "@/lib/db";
-import { filterHourlyRow, type RawHourlyRow } from "@/lib/headway";
+import { ALL_COLUMNS, filterHourlyRow, type RawHourlyRow } from "@/lib/headway";
 import { getSiteSettings } from "@/lib/settings";
 import { hkToday, hkYesterday } from "@/lib/time";
 
@@ -51,6 +51,7 @@ export async function GET(req: NextRequest) {
       date: string;
       route: Record<string, unknown>;
       visible_columns: string[];
+      column_labels: Record<string, string>;
       rows: ReturnType<typeof filterHourlyRow>[];
     } | null = null;
 
@@ -74,6 +75,7 @@ export async function GET(req: NextRequest) {
           date: yesterday,
           route: routeRow,
           visible_columns: settings.demo_visible_columns,
+          column_labels: Object.fromEntries(ALL_COLUMNS.map((c) => [c.key, c.label])),
           rows: rawRows.map((r) => filterHourlyRow(r, settings.demo_visible_columns)),
         };
       }

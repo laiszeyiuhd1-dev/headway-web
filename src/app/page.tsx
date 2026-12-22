@@ -23,6 +23,7 @@ interface HomePayload {
       is_joint?: number | boolean;
     };
     visible_columns: ColumnKey[];
+    column_labels?: Record<string, string>;
     rows: Record<string, string | number | null>[];
   } | null;
 }
@@ -255,7 +256,7 @@ export default function HomePage() {
                   <th className="px-3 py-2.5">時段（HKT）</th>
                   {home.demo.visible_columns.map((col) => (
                     <th key={col} className="px-3 py-2.5">
-                      {COL_LABELS[col] || col}
+                      {home.demo!.column_labels?.[col] || COL_LABELS[col] || col}
                     </th>
                   ))}
                 </tr>

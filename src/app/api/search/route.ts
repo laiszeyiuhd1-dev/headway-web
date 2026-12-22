@@ -99,6 +99,7 @@ export async function POST(req: NextRequest) {
       ctx.user.role === "admin"
         ? ALL_COLUMNS.map((c) => c.key)
         : quota.tier!.visible_columns;
+    const columnLabels = Object.fromEntries(ALL_COLUMNS.map((c) => [c.key, c.label]));
 
     const rows = rawRows.map((r) => filterHourlyRow(r, visibleColumns));
 
@@ -120,6 +121,7 @@ export async function POST(req: NextRequest) {
       mode: targetDate === "14d" ? "14d" : "single",
       target_date: targetDate,
       visible_columns: visibleColumns,
+      column_labels: columnLabels,
       allow_csv_export: ctx.user.role === "admin" ? true : quota.tier!.allow_csv_export,
       rows,
       unlocked_today: unlockedToday,

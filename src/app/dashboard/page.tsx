@@ -98,6 +98,7 @@ export default function DashboardPage() {
     mode: "single" | "14d";
     target_date: string;
     visible_columns: ColumnKey[];
+    column_labels?: Record<string, string>;
     allow_csv_export: boolean;
     rows: SearchRow[];
   } | null>(null);
@@ -569,7 +570,7 @@ export default function DashboardPage() {
                         <th className="px-3 py-2">時段（HKT）</th>
                         {result.visible_columns.map((col) => (
                           <th key={col} className="px-3 py-2">
-                            {COL_LABELS[col] || col}
+                            {result.column_labels?.[col] || COL_LABELS[col] || col}
                           </th>
                         ))}
                       </tr>
@@ -608,7 +609,7 @@ export default function DashboardPage() {
                     <th className="px-3 py-2.5">時段（HKT）</th>
                     {result.visible_columns.map((col) => (
                       <th key={col} className="px-3 py-2.5">
-                        {COL_LABELS[col] || col}
+                        {result.column_labels?.[col] || COL_LABELS[col] || col}
                       </th>
                     ))}
                   </tr>
