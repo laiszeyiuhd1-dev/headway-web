@@ -52,6 +52,7 @@ const SCHEMA_STATEMENTS = [
     api_error_count       INTEGER NOT NULL DEFAULT 0,
     no_headway_count      INTEGER NOT NULL DEFAULT 0,
     single_departure_time TEXT,
+    headway_sequence      TEXT,
     created_at            TEXT NOT NULL,
     UNIQUE(route_id, hour_start)
   )`,
@@ -199,6 +200,14 @@ export async function ensureSchema(): Promise<void> {
         // ignore if already added concurrently
       }
     }
+    const hasHeadwaySeq = colInfo.rows.some((r) => String(r.name) === "headway_sequence");
+    if (!hasHeadwaySeq) {
+      try {
+        await db.execute("ALTER TABLE hourly_summaries ADD COLUMN headway_sequence TEXT");
+      } catch {
+        // ignore if already added concurrently
+      }
+    }
     const now = hkNowIso();
     const dailyStatsExists = await db.execute("SELECT 1 FROM search_usage_daily_stats LIMIT 1");
     if (dailyStatsExists.rows.length === 0) {
@@ -256,6 +265,7 @@ export async function ensureSchema(): Promise<void> {
             2,
             JSON.stringify([
               "headway_range",
+              "headway_sequence",
               "avg_headway",
               "sample_count",
               "observation_count",

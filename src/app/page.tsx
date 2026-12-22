@@ -277,7 +277,14 @@ export default function HomePage() {
                         {row.hour_label}
                       </td>
                       {home.demo!.visible_columns.map((col) => (
-                        <td key={col} className="whitespace-nowrap px-3 py-2 text-slate-800">
+                        <td
+                          key={col}
+                          className={
+                            col === "headway_sequence"
+                              ? "min-w-[140px] max-w-xs whitespace-normal px-3 py-2 text-slate-800"
+                              : "whitespace-nowrap px-3 py-2 text-slate-800"
+                          }
+                        >
                           {row[col] === null || row[col] === undefined ? "—" : String(row[col])}
                         </td>
                       ))}

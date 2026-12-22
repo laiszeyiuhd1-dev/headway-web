@@ -40,6 +40,7 @@ interface SearchRow {
   hour_label: string;
   hour_start: string;
   headway_range?: string;
+  headway_sequence?: string;
   avg_headway?: number | null;
   sample_count?: number;
   observation_count?: number;
@@ -581,7 +582,14 @@ export default function DashboardPage() {
                             {r.hour_label}
                           </td>
                           {result.visible_columns.map((col) => (
-                            <td key={col} className="whitespace-nowrap px-3 py-2 text-slate-800">
+                            <td
+                              key={col}
+                              className={
+                                col === "headway_sequence"
+                                  ? "min-w-[140px] max-w-xs whitespace-normal px-3 py-2 text-slate-800"
+                                  : "whitespace-nowrap px-3 py-2 text-slate-800"
+                              }
+                            >
                               {r[col] === null || r[col] === undefined ? "—" : String(r[col])}
                             </td>
                           ))}
@@ -622,7 +630,14 @@ export default function DashboardPage() {
                           {r.hour_label}
                         </td>
                         {result.visible_columns.map((col) => (
-                          <td key={col} className="whitespace-nowrap px-3 py-2 text-slate-800">
+                          <td
+                            key={col}
+                            className={
+                              col === "headway_sequence"
+                                ? "min-w-[140px] max-w-xs whitespace-normal px-3 py-2 text-slate-800"
+                                : "whitespace-nowrap px-3 py-2 text-slate-800"
+                            }
+                          >
                             {r[col] === null || r[col] === undefined ? "—" : String(r[col])}
                           </td>
                         ))}

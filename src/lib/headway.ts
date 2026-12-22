@@ -1,5 +1,6 @@
 export type ColumnKey =
   | "headway_range"
+  | "headway_sequence"
   | "avg_headway"
   | "sample_count"
   | "observation_count"
@@ -14,6 +15,7 @@ export interface ColumnDef {
 
 export const ALL_COLUMNS: ColumnDef[] = [
   { key: "headway_range", label: "班次間距（分鐘）" },
+  { key: "headway_sequence", label: "班次變化次序（分鐘）" },
   { key: "avg_headway", label: "平均間距（分鐘）" },
   { key: "sample_count", label: "有效樣本" },
   { key: "observation_count", label: "觀測數" },
@@ -49,6 +51,20 @@ export function formatHeadwayRange(
   return `${minRounded}-${maxRounded}`;
 }
 
+export function formatHeadwaySequence(raw?: string | null): string {
+  if (!raw) return "—";
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return "—";
+    const nums = parsed
+      .map((n) => Math.round(Number(n)))
+      .filter((n) => !Number.isNaN(n) && n >= 0);
+    return nums.length > 0 ? nums.join(" → ") : "—";
+  } catch {
+    return "—";
+  }
+}
+
 export interface RawHourlyRow {
   hour_start: string;
   min_headway: number | null;
@@ -60,6 +76,7 @@ export interface RawHourlyRow {
   api_error_count: number;
   no_headway_count: number;
   single_departure_time?: string | null;
+  headway_sequence?: string | null;
 }
 
 export interface FilteredHourlyRow {
@@ -68,6 +85,7 @@ export interface FilteredHourlyRow {
   hour_label: string;
   hour_start: string;
   headway_range?: string;
+  headway_sequence?: string;
   avg_headway?: number | null;
   sample_count?: number;
   observation_count?: number;
@@ -103,6 +121,8 @@ export function filterHourlyRow(row: RawHourlyRow, visibleColumns: ColumnKey[]):
         row.max_headway,
         row.single_departure_time
       );
+    } else if (col === "headway_sequence") {
+      out.headway_sequence = formatHeadwaySequence(row.headway_sequence);
     } else if (col === "avg_headway") {
       out.avg_headway = row.avg_headway === null || row.avg_headway === undefined
         ? null

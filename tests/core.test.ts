@@ -13,7 +13,7 @@ import {
 } from "../src/lib/auth";
 import { ensureSchema, execSql, queryOne, setDbForTest } from "../src/lib/db";
 import { extractClientIp, parseUserAgent } from "../src/lib/device";
-import { buildHourlyCsv, filterHourlyRow, formatHeadwayRange } from "../src/lib/headway";
+import { buildHourlyCsv, filterHourlyRow, formatHeadwayRange, formatHeadwaySequence } from "../src/lib/headway";
 import { consumeSearchQuota } from "../src/lib/quota";
 import { compareBusRoute } from "../src/lib/route-sort";
 import { getSearchVolumeStats } from "../src/lib/search-stats";
@@ -58,6 +58,9 @@ describe("Headway formatting & column filtering", () => {
     assert.equal(formatHeadwayRange(15.2, 14.8), "15");
     assert.equal(formatHeadwayRange(null, null, "07:30"), "07:30");
     assert.equal(formatHeadwayRange(null, 15, null), "—");
+    assert.equal(formatHeadwaySequence("[15,20,5,15]"), "15 → 20 → 5 → 15");
+    assert.equal(formatHeadwaySequence("[25]"), "25");
+    assert.equal(formatHeadwaySequence(null), "—");
   });
 
   it("omits disallowed columns completely", () => {
@@ -72,12 +75,31 @@ describe("Headway formatting & column filtering", () => {
         no_eta_count: 1,
         api_error_count: 0,
         no_headway_count: 2,
+        headway_sequence: "[15,20,5,15]",
       },
       ["headway_range"]
     );
     assert.equal(filtered.headway_range, "15-20");
+    assert.equal("headway_sequence" in filtered, false);
     assert.equal("avg_headway" in filtered, false);
     assert.equal("sample_count" in filtered, false);
+
+    const withSeq = filterHourlyRow(
+      {
+        hour_start: "2026-12-08T08:00:00+08:00",
+        min_headway: 5,
+        max_headway: 20,
+        avg_headway: 13.8,
+        sample_count: 4,
+        observation_count: 60,
+        no_eta_count: 0,
+        api_error_count: 0,
+        no_headway_count: 0,
+        headway_sequence: "[15,20,5,15]",
+      },
+      ["headway_range", "headway_sequence"]
+    );
+    assert.equal(withSeq.headway_sequence, "15 → 20 → 5 → 15");
   });
 
   it("builds UTF-8 BOM CSV with only visible columns", () => {
