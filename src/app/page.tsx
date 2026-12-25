@@ -170,13 +170,8 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <BrandBadge />
-            <div>
-              <div className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
-                巴士總站班次間距監察系統
-              </div>
-              <div className="hidden text-xs text-slate-500 sm:block">
-                香港時間（UTC+8）24 小時預報整合與班次分析
-              </div>
+            <div className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
+              巴士路線表現監察系統
             </div>
           </div>
 
@@ -228,183 +223,89 @@ export default function HomePage() {
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         {/* Hero Banner */}
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-sky-950 to-slate-900 p-6 text-white shadow-lg shadow-slate-900/10 sm:p-9">
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-sky-950 to-slate-900 px-6 py-8 text-white shadow-lg shadow-slate-900/10 sm:px-10 sm:py-10">
           <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-cyan-400/15 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-sky-500/15 blur-3xl" />
 
-          <div className="relative grid items-center gap-7 lg:grid-cols-12">
-            <div className="space-y-4 lg:col-span-7">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-cyan-200">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                每日自動整合 · 保留最近 14 天紀錄
-              </div>
-              <h1 className="text-2xl font-bold leading-snug tracking-tight sm:text-4xl sm:leading-tight">
-                巴士總站每小時班次表現，
+          <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-center">
+            <div className="space-y-3">
+              <h1 className="text-2xl font-bold tracking-tight sm:text-4xl">
+                一站式平台，
                 <span className="bg-gradient-to-r from-cyan-300 to-sky-200 bg-clip-text text-transparent">
-                  數據化一目了然
+                  監察路線表現
                 </span>
               </h1>
-              <p className="max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
-                全天候記錄各巴士路線總站到站預報（ETA），每日凌晨按香港自然日整理每小時等候範圍、時間加權平均間距及逐班變化次序，方便快速檢視繁忙與非繁忙時段穩定度。
+              <p className="text-sm text-slate-300 sm:text-base">
+                輕鬆掌握及對比各巴士路線班次表現
               </p>
+            </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                {me?.authenticated ? (
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
+              {me?.authenticated ? (
+                <Link
+                  href="/dashboard"
+                  className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-md shadow-cyan-500/20 transition hover:bg-cyan-400"
+                >
+                  立即查詢路線
+                  <span aria-hidden="true">→</span>
+                </Link>
+              ) : (
+                <>
                   <Link
-                    href="/dashboard"
+                    href="/login"
                     className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-md shadow-cyan-500/20 transition hover:bg-cyan-400"
                   >
-                    立即搜尋路線
+                    登入查詢路線
                     <span aria-hidden="true">→</span>
                   </Link>
-                ) : (
-                  <>
+                  {home?.registration_enabled && (
                     <Link
-                      href="/login"
-                      className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-md shadow-cyan-500/20 transition hover:bg-cyan-400"
+                      href="/register"
+                      className="rounded-xl border border-white/25 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
                     >
-                      登入查詢路線
-                      <span aria-hidden="true">→</span>
+                      註冊帳號
                     </Link>
-                    {home?.registration_enabled && (
-                      <Link
-                        href="/register"
-                        className="rounded-xl border border-white/25 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
-                      >
-                        建立會員帳號
-                      </Link>
-                    )}
-                  </>
-                )}
-                <a
-                  href="#demo-section"
-                  className="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-white/10"
-                >
-                  查看昨日示範
-                </a>
-              </div>
-            </div>
-
-            {/* Right Telemetry Summary Card */}
-            <div className="lg:col-span-5">
-              <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm sm:p-5">
-                <div className="mb-3 flex items-center justify-between text-xs text-slate-300">
-                  <span className="font-semibold text-white">統計維度概覽</span>
-                  <span className="rounded-md bg-white/10 px-2 py-0.5 font-mono text-[11px] text-cyan-200">
-                    HKT · UTC+8
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="rounded-xl border border-white/10 bg-slate-900/50 p-3">
-                    <div className="text-[11px] text-slate-400">監察時段</div>
-                    <div className="mt-1 text-lg font-bold text-white">24 小時</div>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-slate-900/50 p-3">
-                    <div className="text-[11px] text-slate-400">歷史保留</div>
-                    <div className="mt-1 text-lg font-bold text-cyan-300">14 天</div>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-slate-900/50 p-3">
-                    <div className="text-[11px] text-slate-400">結算週期</div>
-                    <div className="mt-1 text-lg font-bold text-white">每日凌晨</div>
-                  </div>
-                </div>
-                <div className="mt-3 rounded-xl border border-white/10 bg-slate-900/60 p-3.5">
-                  <div className="flex items-center justify-between text-[11px] text-slate-400">
-                    <span>指標示例</span>
-                    <span>分鐘為單位</span>
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                    <span className="rounded-lg bg-sky-500/20 px-2.5 py-1 font-semibold text-sky-200 ring-1 ring-sky-400/30">
-                      等候範圍 15-20
-                    </span>
-                    <span className="rounded-lg bg-emerald-500/20 px-2.5 py-1 font-semibold text-emerald-200 ring-1 ring-emerald-400/30">
-                      變化次序 15 → 20 → 5 → 15
-                    </span>
-                  </div>
-                </div>
-              </div>
+                  )}
+                </>
+              )}
+              <a
+                href="#demo-section"
+                className="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-white/10"
+              >
+                示範數據
+              </a>
             </div>
           </div>
         </section>
 
-        {/* System Guide Bento + Popular Routes */}
-        <section className={`grid gap-5 ${home?.show_popular_routes ? "lg:grid-cols-3" : "grid-cols-1"}`}>
-          <div className={`space-y-4 ${home?.show_popular_routes ? "lg:col-span-2" : ""}`}>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition hover:border-sky-200 hover:shadow-sm">
-                <div className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 7v5l3 2" strokeLinecap="round" />
-                  </svg>
-                </div>
-                <h2 className="text-sm font-bold text-slate-900">總站預報定時採集</h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                  每天定時追蹤總站 ETA1 與 ETA2 預報差值，並於每日凌晨整合過去自然日紀錄。
-                </p>
+        {/* Popular Routes (optional) */}
+        {home?.show_popular_routes && (
+          <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-slate-900">今日熱門搜尋路線</h2>
+                <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200/70">
+                  Top 3
+                </span>
               </div>
-
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition hover:border-sky-200 hover:shadow-sm">
-                <div className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700">
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M4 17l5-5 4 4 7-8" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+              {home.popular_routes.length === 0 ? (
+                <span className="text-xs text-slate-400">今日暫未有足夠搜尋紀錄</span>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {home.popular_routes.map((item) => (
+                    <div
+                      key={item.rank}
+                      className="inline-flex items-center gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-1.5"
+                    >
+                      <RankBadge rank={item.rank} />
+                      <span className="font-mono text-sm font-bold text-slate-900">{item.route}</span>
+                    </div>
+                  ))}
                 </div>
-                <h2 className="text-sm font-bold text-slate-900">等候範圍與平均指標</h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                  等候範圍與班次變化間距以整數分鐘區間呈現（例如 <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] text-slate-800">15-20</code>），配合平均間距對比更清晰。
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition hover:border-sky-200 hover:shadow-sm">
-                <div className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M4 6h16M4 12h10M4 18h14" strokeLinecap="round" />
-                  </svg>
-                </div>
-                <h2 className="text-sm font-bold text-slate-900">逐班次序與 14 天查詢</h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                  登入會員後可按路線編號、方向及日期查詢，部分等級支援 14 天矩陣總覽及匯出 CSV。
-                </p>
-              </div>
+              )}
             </div>
-          </div>
-
-          {home?.show_popular_routes && (
-            <aside className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
-              <div>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-slate-900">今日熱門搜尋路線</h2>
-                  <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-sky-200/70">
-                    Top 3
-                  </span>
-                </div>
-                {home.popular_routes.length === 0 ? (
-                  <p className="mt-4 rounded-xl bg-slate-50 px-3.5 py-6 text-center text-xs text-slate-400">
-                    今日暫未有足夠搜尋紀錄
-                  </p>
-                ) : (
-                  <ol className="mt-3.5 space-y-2.5">
-                    {home.popular_routes.map((item) => (
-                      <li
-                        key={item.rank}
-                        className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5 transition hover:border-sky-200 hover:bg-sky-50/40"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <RankBadge rank={item.rank} />
-                          <span className="text-xs font-medium text-slate-500">熱門第 {item.rank} 位</span>
-                        </div>
-                        <span className="rounded-lg bg-white px-2.5 py-1 font-mono text-sm font-bold text-slate-900 shadow-2xs ring-1 ring-slate-200/80">
-                          {item.route}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
-            </aside>
-          )}
-        </section>
+          </section>
+        )}
 
         {/* Public Demo Route Yesterday */}
         <section
@@ -537,7 +438,7 @@ export default function HomePage() {
         </section>
 
         <footer className="pb-4 text-center text-xs text-slate-400">
-          巴士總站班次間距監察系統 · 數據以香港時間（UTC+8）為準 · 內容只供參考,如有疑問,請聯絡巴士公司查詢
+          巴士路線表現監察系統 · 內容只供參考,如有疑問,請聯絡巴士公司查詢
         </footer>
       </main>
     </div>
