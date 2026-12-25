@@ -13,7 +13,14 @@ import {
 } from "../src/lib/auth";
 import { ensureSchema, execSql, queryOne, setDbForTest } from "../src/lib/db";
 import { extractClientIp, parseUserAgent } from "../src/lib/device";
-import { buildHourlyCsv, filterHourlyRow, formatHeadwayRange, formatHeadwaySequence } from "../src/lib/headway";
+import {
+  buildHourlyCsv,
+  filterHourlyRow,
+  formatHeadwayRange,
+  formatHeadwaySequence,
+  formatHeadwaySequenceRange,
+  sanitizeColumns,
+} from "../src/lib/headway";
 import { consumeSearchQuota } from "../src/lib/quota";
 import { compareBusRoute } from "../src/lib/route-sort";
 import { getSearchVolumeStats } from "../src/lib/search-stats";
@@ -61,9 +68,18 @@ describe("Headway formatting & column filtering", () => {
     assert.equal(formatHeadwaySequence("[15,20,5,15]"), "15 → 20 → 5 → 15");
     assert.equal(formatHeadwaySequence("[25]"), "25");
     assert.equal(formatHeadwaySequence(null), "—");
+    assert.equal(formatHeadwaySequenceRange("[15,20,5,15]"), "5-20");
+    assert.equal(formatHeadwaySequenceRange("[25,25]"), "25");
+    assert.equal(formatHeadwaySequenceRange("[45]"), "45");
+    assert.equal(formatHeadwaySequenceRange(null), "—");
   });
 
-  it("omits disallowed columns completely", () => {
+  it("normalizes visible columns into canonical display order and omits disallowed columns", () => {
+    assert.deepEqual(
+      sanitizeColumns(["headway_sequence", "avg_headway", "headway_sequence_range", "headway_range"]),
+      ["headway_range", "avg_headway", "headway_sequence_range", "headway_sequence"]
+    );
+
     const filtered = filterHourlyRow(
       {
         hour_start: "2026-12-08T08:00:00+08:00",
@@ -80,6 +96,7 @@ describe("Headway formatting & column filtering", () => {
       ["headway_range"]
     );
     assert.equal(filtered.headway_range, "15-20");
+    assert.equal("headway_sequence_range" in filtered, false);
     assert.equal("headway_sequence" in filtered, false);
     assert.equal("avg_headway" in filtered, false);
     assert.equal("sample_count" in filtered, false);
@@ -97,20 +114,32 @@ describe("Headway formatting & column filtering", () => {
         no_headway_count: 0,
         headway_sequence: "[15,20,5,15]",
       },
-      ["headway_range", "headway_sequence"]
+      ["headway_range", "avg_headway", "headway_sequence_range", "headway_sequence"]
     );
+    assert.equal(withSeq.headway_sequence_range, "5-20");
     assert.equal(withSeq.headway_sequence, "15 → 20 → 5 → 15");
   });
 
   it("builds UTF-8 BOM CSV with only visible columns", () => {
     const csv = buildHourlyCsv(
-      [{ date: "2026-12-08", hour: "08:00", hour_label: "08:00–09:00", hour_start: "2026-12-08T08:00:00+08:00", headway_range: "15-20" }],
-      ["headway_range"],
+      [
+        {
+          date: "2026-12-08",
+          hour: "08:00",
+          hour_label: "08:00–09:00",
+          hour_start: "2026-12-08T08:00:00+08:00",
+          headway_range: "15-20",
+          avg_headway: 13.8,
+          headway_sequence_range: "5-20",
+          headway_sequence: "15 → 20 → 5 → 15",
+        },
+      ],
+      ["headway_range", "avg_headway", "headway_sequence_range", "headway_sequence"],
       { route: "1A", bound: "O", service_type: "1", origin_tc: "起點", destination_tc: "終點" }
     );
     assert.ok(csv.startsWith("\ufeff"));
-    assert.ok(csv.includes("班次間距（分鐘）"));
-    assert.ok(!csv.includes("平均間距"));
+    assert.ok(csv.includes("等候範圍（分鐘）,平均間距（分鐘）,班次變化間距（分鐘）,班次變化次序（分鐘）"));
+    assert.ok(!csv.includes("有效樣本"));
   });
 });
 

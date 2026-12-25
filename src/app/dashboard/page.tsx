@@ -40,8 +40,9 @@ interface SearchRow {
   hour_label: string;
   hour_start: string;
   headway_range?: string;
-  headway_sequence?: string;
   avg_headway?: number | null;
+  headway_sequence_range?: string;
+  headway_sequence?: string;
   sample_count?: number;
   observation_count?: number;
   no_eta_count?: number;
@@ -526,6 +527,8 @@ export default function DashboardPage() {
                 </div>
               </div>
 
+              <p className="text-xs text-slate-500">內容只供參考,如有疑問,請聯絡巴士公司查詢</p>
+
               {matrixData.dates.length === 0 ? (
                 <div className="py-10 text-center text-sm text-slate-400">過去 14 天暫無紀錄</div>
               ) : layout14d === "matrix" ? (
@@ -602,51 +605,54 @@ export default function DashboardPage() {
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
-                    <th className="px-3 py-2.5">時段（HKT）</th>
-                    {result.visible_columns.map((col) => (
-                      <th key={col} className="px-3 py-2.5">
-                        {result.column_labels?.[col] || COL_LABELS[col] || col}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.rows.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={result.visible_columns.length + 1}
-                        className="px-3 py-8 text-center text-slate-400"
-                      >
-                        {result.target_date} 沒有該路線方向的已整合紀錄
-                      </td>
+            <div className="space-y-2">
+              <p className="text-xs text-slate-500">內容只供參考,如有疑問,請聯絡巴士公司查詢</p>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
+                      <th className="px-3 py-2.5">時段（HKT）</th>
+                      {result.visible_columns.map((col) => (
+                        <th key={col} className="px-3 py-2.5">
+                          {result.column_labels?.[col] || COL_LABELS[col] || col}
+                        </th>
+                      ))}
                     </tr>
-                  ) : (
-                    result.rows.map((r) => (
-                      <tr key={r.hour_start} className="border-b border-slate-100 hover:bg-slate-50/60">
-                        <td className="whitespace-nowrap px-3 py-2 font-medium text-slate-700">
-                          {r.hour_label}
+                  </thead>
+                  <tbody>
+                    {result.rows.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={result.visible_columns.length + 1}
+                          className="px-3 py-8 text-center text-slate-400"
+                        >
+                          {result.target_date} 沒有該路線方向的已整合紀錄
                         </td>
-                        {result.visible_columns.map((col) => (
-                          <td
-                            key={col}
-                            className={
-                              col === "headway_sequence"
-                                ? "min-w-[140px] max-w-xs whitespace-normal px-3 py-2 text-slate-800"
-                                : "whitespace-nowrap px-3 py-2 text-slate-800"
-                            }
-                          >
-                            {r[col] === null || r[col] === undefined ? "—" : String(r[col])}
-                          </td>
-                        ))}
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      result.rows.map((r) => (
+                        <tr key={r.hour_start} className="border-b border-slate-100 hover:bg-slate-50/60">
+                          <td className="whitespace-nowrap px-3 py-2 font-medium text-slate-700">
+                            {r.hour_label}
+                          </td>
+                          {result.visible_columns.map((col) => (
+                            <td
+                              key={col}
+                              className={
+                                col === "headway_sequence"
+                                  ? "min-w-[140px] max-w-xs whitespace-normal px-3 py-2 text-slate-800"
+                                  : "whitespace-nowrap px-3 py-2 text-slate-800"
+                              }
+                            >
+                              {r[col] === null || r[col] === undefined ? "—" : String(r[col])}
+                            </td>
+                          ))}
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </section>

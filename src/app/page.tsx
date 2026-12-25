@@ -178,7 +178,7 @@ export default function HomePage() {
           <ul className="mt-3 space-y-2 text-sm text-slate-600">
             <li>• 每天 24 小時定時監察各巴士路線總站之 ETA1 與 ETA2 到站預報時間差。</li>
             <li>• 數據以香港時間自然日為準，每日凌晨完成整合並保留最近 14 天紀錄。</li>
-            <li>• 班次間距以整數分鐘區間呈現（例如 <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">15-20</code>）；登入會員後可按路線、方向及日期進行查詢。</li>
+            <li>• 等候範圍與班次變化間距以整數分鐘區間呈現（例如 <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">15-20</code>）；登入會員後可按路線、方向及日期進行查詢。</li>
           </ul>
         </div>
 
@@ -249,7 +249,9 @@ export default function HomePage() {
         )}
 
         {home?.demo && home.demo.visible_columns.length > 0 ? (
-          <div className="overflow-x-auto">
+          <div className="space-y-2">
+            <p className="text-xs text-slate-500">內容只供參考,如有疑問,請聯絡巴士公司查詢</p>
+            <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
@@ -294,6 +296,7 @@ export default function HomePage() {
                 )}
               </tbody>
             </table>
+          </div>
           </div>
         ) : (
           <div className="py-6 text-center text-sm text-slate-400">

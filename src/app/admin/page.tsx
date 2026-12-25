@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ALL_COLUMNS, type ColumnKey } from "@/lib/headway";
+import { ALL_COLUMNS, sanitizeColumns } from "@/lib/headway";
 import type { SiteSettings, TierConfig, WeekdayKey } from "@/lib/settings";
 
 const WEEKDAYS: { key: WeekdayKey; label: string }[] = [
@@ -684,10 +684,10 @@ export default function AdminPage() {
                         type="checkbox"
                         checked={checked}
                         onChange={(e) => {
-                          const next: ColumnKey[] = e.target.checked
+                          const rawNext = e.target.checked
                             ? [...settings.demo_visible_columns, col.key]
                             : settings.demo_visible_columns.filter((k) => k !== col.key);
-                          setSettings({ ...settings, demo_visible_columns: next });
+                          setSettings({ ...settings, demo_visible_columns: sanitizeColumns(rawNext) });
                         }}
                       />
                       <span>{col.label}</span>
@@ -826,10 +826,10 @@ export default function AdminPage() {
                               type="checkbox"
                               checked={checked}
                               onChange={(e) => {
-                                const next = e.target.checked
+                                const rawNext = e.target.checked
                                   ? [...tier.visible_columns, c.key]
                                   : tier.visible_columns.filter((k) => k !== c.key);
-                                updateLocal({ visible_columns: next });
+                                updateLocal({ visible_columns: sanitizeColumns(rawNext) });
                               }}
                             />
                             <span>{c.label}</span>

@@ -265,8 +265,9 @@ export async function ensureSchema(): Promise<void> {
             2,
             JSON.stringify([
               "headway_range",
-              "headway_sequence",
               "avg_headway",
+              "headway_sequence_range",
+              "headway_sequence",
               "sample_count",
               "observation_count",
               "no_eta_count",

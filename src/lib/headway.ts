@@ -1,7 +1,8 @@
 export type ColumnKey =
   | "headway_range"
-  | "headway_sequence"
   | "avg_headway"
+  | "headway_sequence_range"
+  | "headway_sequence"
   | "sample_count"
   | "observation_count"
   | "no_eta_count"
@@ -14,9 +15,10 @@ export interface ColumnDef {
 }
 
 export const ALL_COLUMNS: ColumnDef[] = [
-  { key: "headway_range", label: "班次間距（分鐘）" },
-  { key: "headway_sequence", label: "班次變化次序（分鐘）" },
+  { key: "headway_range", label: "等候範圍（分鐘）" },
   { key: "avg_headway", label: "平均間距（分鐘）" },
+  { key: "headway_sequence_range", label: "班次變化間距（分鐘）" },
+  { key: "headway_sequence", label: "班次變化次序（分鐘）" },
   { key: "sample_count", label: "有效樣本" },
   { key: "observation_count", label: "觀測數" },
   { key: "no_eta_count", label: "無 ETA" },
@@ -28,8 +30,10 @@ export const ALL_COLUMN_KEYS = new Set<ColumnKey>(ALL_COLUMNS.map((c) => c.key))
 
 export function sanitizeColumns(raw: unknown): ColumnKey[] {
   if (!Array.isArray(raw)) return ["headway_range"];
-  const valid = raw.filter((k): k is ColumnKey => typeof k === "string" && ALL_COLUMN_KEYS.has(k as ColumnKey));
-  return Array.from(new Set(valid));
+  const validSet = new Set<ColumnKey>(
+    raw.filter((k): k is ColumnKey => typeof k === "string" && ALL_COLUMN_KEYS.has(k as ColumnKey))
+  );
+  return ALL_COLUMNS.map((c) => c.key).filter((k) => validSet.has(k));
 }
 
 export function formatHeadwayRange(
@@ -51,18 +55,30 @@ export function formatHeadwayRange(
   return `${minRounded}-${maxRounded}`;
 }
 
-export function formatHeadwaySequence(raw?: string | null): string {
-  if (!raw) return "—";
+export function parseHeadwaySequence(raw?: string | null): number[] {
+  if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) return "—";
-    const nums = parsed
+    if (!Array.isArray(parsed) || parsed.length === 0) return [];
+    return parsed
       .map((n) => Math.round(Number(n)))
       .filter((n) => !Number.isNaN(n) && n >= 0);
-    return nums.length > 0 ? nums.join(" → ") : "—";
   } catch {
-    return "—";
+    return [];
   }
+}
+
+export function formatHeadwaySequenceRange(raw?: string | null): string {
+  const nums = parseHeadwaySequence(raw);
+  if (nums.length === 0) return "—";
+  const min = Math.min(...nums);
+  const max = Math.max(...nums);
+  return min === max ? String(min) : `${min}-${max}`;
+}
+
+export function formatHeadwaySequence(raw?: string | null): string {
+  const nums = parseHeadwaySequence(raw);
+  return nums.length > 0 ? nums.join(" → ") : "—";
 }
 
 export interface RawHourlyRow {
@@ -85,8 +101,9 @@ export interface FilteredHourlyRow {
   hour_label: string;
   hour_start: string;
   headway_range?: string;
-  headway_sequence?: string;
   avg_headway?: number | null;
+  headway_sequence_range?: string;
+  headway_sequence?: string;
   sample_count?: number;
   observation_count?: number;
   no_eta_count?: number;
@@ -121,6 +138,8 @@ export function filterHourlyRow(row: RawHourlyRow, visibleColumns: ColumnKey[]):
         row.max_headway,
         row.single_departure_time
       );
+    } else if (col === "headway_sequence_range") {
+      out.headway_sequence_range = formatHeadwaySequenceRange(row.headway_sequence);
     } else if (col === "headway_sequence") {
       out.headway_sequence = formatHeadwaySequence(row.headway_sequence);
     } else if (col === "avg_headway") {
