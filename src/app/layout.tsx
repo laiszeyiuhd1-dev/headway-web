@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "巴士班次間距監察系統",
+  title: "巴士路線表現監察系統",
   description: "巴士總站每小時預測班次間距統計與查詢平台",
 };
 

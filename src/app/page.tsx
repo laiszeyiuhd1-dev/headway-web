@@ -125,7 +125,7 @@ export default function HomePage() {
             <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
             系統維護／內部測試中
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">巴士班次間距監察系統</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">巴士路線表現監察系統</h1>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
             {me?.authenticated
               ? "目前網站處於非公開測試模式，請等待管理員將您的帳號加入白名單或網站正式公開。"
