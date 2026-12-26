@@ -298,7 +298,9 @@ export default function DashboardPage() {
       <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
         {/* Left: Route Direction Selector */}
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h2 className="mb-2 text-sm font-bold text-slate-900">1. 搜尋並選擇路線方向</h2>
+          <h2 className="mb-2 text-sm font-bold text-slate-900">
+            1. 搜尋並選擇路線方向 <span className="text-xs font-normal text-slate-500">*只限九巴</span>
+          </h2>
           <form onSubmit={handleSearchRoutes} className="mb-3 flex gap-2">
             <input
               type="text"
