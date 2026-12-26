@@ -24,6 +24,7 @@ import {
 import { consumeSearchQuota } from "../src/lib/quota";
 import { compareBusRoute } from "../src/lib/route-sort";
 import { getSearchVolumeStats } from "../src/lib/search-stats";
+import { getAllTiers, updateTierConfig } from "../src/lib/settings";
 import { hkMonthStart, hkToday, hkWeekdayKey, hkWeekStart, hkYesterday } from "../src/lib/time";
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "kmb-web-tests-"));
@@ -427,5 +428,64 @@ describe("Admin daily / weekly / monthly search volume stats", () => {
     );
     assert.ok(Number(liveDailyRow?.member_searches ?? 0) >= 1);
     assert.ok(Number(liveDailyRow?.total_searches ?? 0) >= 1);
+  });
+});
+
+describe("Tier key renaming & cascade updates", () => {
+  it("renames basic and pro tier keys, cascades users/invites, rejects duplicates, and does not re-seed on cold start", async () => {
+    const reg = await registerMemberWithEmail({
+      email: "tierrename@example.com",
+      password: "Password123!",
+      headers: new Headers(),
+    });
+    assert.ok(reg.user);
+    const u1 = reg.user!.id;
+    await execSql("UPDATE users SET tier_key = 'pro', fallback_tier_key = 'basic' WHERE id = ?", [u1]);
+    await execSql(
+      `INSERT INTO invited_emails (email, invite_token, tier_key, fallback_tier_key, invited_at)
+       VALUES ('vip_invite@example.com', 'tok-rename-1', 'pro', 'basic', '2026-12-26T00:00:00+08:00')`
+    );
+
+    const bad = await updateTierConfig("basic", { new_tier_key: "中文代碼" });
+    assert.equal(bad.ok, false);
+    if (!bad.ok) assert.equal(bad.status, 400);
+
+    const dup = await updateTierConfig("basic", { new_tier_key: "pro" });
+    assert.equal(dup.ok, false);
+    if (!dup.ok) assert.equal(dup.status, 409);
+
+    const r1 = await updateTierConfig("basic", { new_tier_key: "free", display_name: "免費版" });
+    assert.equal(r1.ok, true);
+    const r2 = await updateTierConfig("pro", { new_tier_key: "vip", display_name: "尊貴版" });
+    assert.equal(r2.ok, true);
+
+    const tiers = await getAllTiers();
+    assert.deepEqual(
+      tiers.map((t) => [t.tier_key, t.display_name]),
+      [
+        ["free", "免費版"],
+        ["vip", "尊貴版"],
+      ]
+    );
+
+    const userRow = await queryOne<{ tier_key: string; fallback_tier_key: string }>(
+      "SELECT tier_key, fallback_tier_key FROM users WHERE id = ?",
+      [u1]
+    );
+    assert.equal(userRow?.tier_key, "vip");
+    assert.equal(userRow?.fallback_tier_key, "free");
+
+    const invRow = await queryOne<{ tier_key: string; fallback_tier_key: string }>(
+      "SELECT tier_key, fallback_tier_key FROM invited_emails WHERE email = ?",
+      ["vip_invite@example.com"]
+    );
+    assert.equal(invRow?.tier_key, "vip");
+    assert.equal(invRow?.fallback_tier_key, "free");
+
+    // Simulate cold start schema check: must NOT re-insert deleted/renamed basic or pro
+    setDbForTest(client);
+    await ensureSchema();
+    const afterColdStart = await getAllTiers();
+    assert.deepEqual(afterColdStart.map((t) => t.tier_key), ["free", "vip"]);
   });
 });

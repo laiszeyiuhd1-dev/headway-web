@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-guard";
 import { execSql, getDb, queryOne } from "@/lib/db";
 import { sanitizeColumns } from "@/lib/headway";
-import { getAllTiers, normalizeWeeklyLimits } from "@/lib/settings";
+import { getAllTiers, normalizeWeeklyLimits, updateTierConfig } from "@/lib/settings";
 import { hkNowIso } from "@/lib/time";
 
 export async function GET(req: NextRequest) {
@@ -74,79 +74,13 @@ export async function PATCH(req: NextRequest) {
   const guard = await requireAdmin(req);
   if (guard.error) return guard.error;
 
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const tierKey = String(body.tier_key || "").trim();
-  const existing = await queryOne<Record<string, unknown>>(
-    "SELECT * FROM tier_configs WHERE tier_key = ?",
-    [tierKey]
-  );
-  if (!existing) {
-    return NextResponse.json({ error: "找不到指定 Tier" }, { status: 404 });
+  const result = await updateTierConfig(tierKey, body);
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: result.status });
   }
-
-  const now = hkNowIso();
-  const isDefault =
-    typeof body.is_default === "boolean" ? body.is_default : Boolean(Number(existing.is_default));
-  const displayName =
-    typeof body.display_name === "string" && body.display_name.trim()
-      ? body.display_name.trim()
-      : String(existing.display_name);
-  const description =
-    typeof body.description === "string" ? body.description.trim() : String(existing.description || "");
-  const isActive =
-    typeof body.is_active === "boolean" ? body.is_active : Boolean(Number(existing.is_active));
-  const sortOrder =
-    typeof body.sort_order === "number" ? Math.floor(body.sort_order) : Number(existing.sort_order || 0);
-  const visibleColumns =
-    "visible_columns" in body
-      ? sanitizeColumns(body.visible_columns)
-      : sanitizeColumns(JSON.parse(String(existing.visible_columns || "[]")));
-  const allowCsv =
-    typeof body.allow_csv_export === "boolean"
-      ? body.allow_csv_export
-      : Boolean(Number(existing.allow_csv_export));
-  const allow14d =
-    typeof body.allow_14d_overview === "boolean"
-      ? body.allow_14d_overview
-      : Boolean(Number(existing.allow_14d_overview));
-  const maxLookback =
-    typeof body.max_lookback_days === "number"
-      ? Math.min(14, Math.max(1, Math.floor(body.max_lookback_days)))
-      : Number(existing.max_lookback_days || 14);
-  const weeklyLimits =
-    "weekly_limits" in body
-      ? normalizeWeeklyLimits(body.weekly_limits)
-      : normalizeWeeklyLimits(String(existing.weekly_limits || "{}"));
-
-  const stmts: { sql: string; args: (string | number | null)[] }[] = [];
-  if (isDefault) {
-    stmts.push({ sql: "UPDATE tier_configs SET is_default = 0 WHERE tier_key <> ?", args: [tierKey] });
-  }
-  stmts.push({
-    sql: `UPDATE tier_configs
-          SET display_name = ?, description = ?, is_default = ?, is_active = ?,
-              sort_order = ?, visible_columns = ?, allow_csv_export = ?,
-              allow_14d_overview = ?, max_lookback_days = ?, weekly_limits = ?,
-              updated_at = ?
-          WHERE tier_key = ?`,
-    args: [
-      displayName,
-      description,
-      isDefault ? 1 : 0,
-      isActive ? 1 : 0,
-      sortOrder,
-      JSON.stringify(visibleColumns),
-      allowCsv ? 1 : 0,
-      allow14d ? 1 : 0,
-      maxLookback,
-      JSON.stringify(weeklyLimits),
-      now,
-      tierKey,
-    ],
-  });
-
-  await getDb().batch(stmts, "write");
-  return NextResponse.json({ ok: true, tiers: await getAllTiers() });
+  return NextResponse.json({ ok: true, tiers: result.tiers });
 }
 
 export async function DELETE(req: NextRequest) {

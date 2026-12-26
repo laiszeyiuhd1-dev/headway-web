@@ -65,6 +65,7 @@ export default function AdminPage() {
 
   // Tiers state
   const [tiers, setTiers] = useState<TierConfig[]>([]);
+  const [tierKeyDrafts, setTierKeyDrafts] = useState<Record<string, string>>({});
   const [newTierKey, setNewTierKey] = useState("");
   const [newTierName, setNewTierName] = useState("");
 
@@ -124,13 +125,29 @@ export default function AdminPage() {
     }
   }, []);
 
+  const syncTierDropdownDefaults = useCallback((nextTiers: TierConfig[], oldKey?: string, newKey?: string) => {
+    if (nextTiers.length === 0) return;
+    const keys = new Set(nextTiers.map((t) => t.tier_key));
+    const fallbackDefault = nextTiers.find((t) => t.is_default)?.tier_key || nextTiers[0].tier_key;
+    setNewUserTier((prev) => {
+      if (oldKey && newKey && prev === oldKey && keys.has(newKey)) return newKey;
+      return keys.has(prev) ? prev : fallbackDefault;
+    });
+    setEditTierKey((prev) => {
+      if (oldKey && newKey && prev === oldKey && keys.has(newKey)) return newKey;
+      return keys.has(prev) ? prev : (nextTiers[1]?.tier_key || nextTiers[0].tier_key);
+    });
+  }, []);
+
   const loadTiers = useCallback(async () => {
     const r = await fetch("/api/admin/tiers");
     if (r.ok) {
       const d = await r.json();
-      setTiers(d.tiers || []);
+      const loaded: TierConfig[] = d.tiers || [];
+      setTiers(loaded);
+      syncTierDropdownDefaults(loaded);
     }
-  }, []);
+  }, [syncTierDropdownDefaults]);
 
   const loadUsers = useCallback(async () => {
     const r = await fetch("/api/admin/users");
@@ -138,9 +155,12 @@ export default function AdminPage() {
       const d = await r.json();
       setUsers(d.users || []);
       setInvites(d.invites || []);
-      if (d.tiers) setTiers(d.tiers);
+      if (d.tiers) {
+        setTiers(d.tiers);
+        syncTierDropdownDefaults(d.tiers);
+      }
     }
-  }, []);
+  }, [syncTierDropdownDefaults]);
 
   const loadIpAnomalies = useCallback(async (q = ipQuery) => {
     const r = await fetch(`/api/admin/ip-anomalies?q=${encodeURIComponent(q)}`);
@@ -184,14 +204,23 @@ export default function AdminPage() {
 
   async function saveTier(tier: TierConfig) {
     setNotice(null);
+    const oldKey = tier.tier_key;
+    const nextKey = (tierKeyDrafts[oldKey] ?? oldKey).trim().toLowerCase();
     const r = await fetch("/api/admin/tiers", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(tier),
+      body: JSON.stringify({ ...tier, tier_key: oldKey, new_tier_key: nextKey }),
     });
     const d = await r.json();
     if (!r.ok) return showMsg("err", d.error || "更新 Tier 失敗");
-    setTiers(d.tiers);
+    const updatedTiers: TierConfig[] = d.tiers || [];
+    setTiers(updatedTiers);
+    setTierKeyDrafts((prev) => {
+      const copy = { ...prev };
+      delete copy[oldKey];
+      return copy;
+    });
+    syncTierDropdownDefaults(updatedTiers, oldKey, nextKey);
     showMsg("ok", `已儲存方案「${tier.display_name}」`);
   }
 
@@ -773,7 +802,19 @@ export default function AdminPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
+                    <div>
+                      <label className="mb-1 block text-slate-500">方案代碼（英文數字）</label>
+                      <input
+                        type="text"
+                        value={tierKeyDrafts[tier.tier_key] ?? tier.tier_key}
+                        onChange={(e) =>
+                          setTierKeyDrafts((prev) => ({ ...prev, [tier.tier_key]: e.target.value }))
+                        }
+                        placeholder="例如 basic"
+                        className="w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono"
+                      />
+                    </div>
                     <div>
                       <label className="mb-1 block text-slate-500">顯示名稱</label>
                       <input

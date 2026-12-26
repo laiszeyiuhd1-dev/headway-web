@@ -236,7 +236,8 @@ export default function HomePage() {
                 </span>
               </h1>
               <p className="text-sm text-slate-300 sm:text-base">
-                輕鬆掌握及對比各巴士路線班次表現
+                輕鬆掌握及對比各巴士路線服務表現
+                <span className="mt-1 block text-xs text-slate-400">*只限九巴</span>
               </p>
             </div>
 

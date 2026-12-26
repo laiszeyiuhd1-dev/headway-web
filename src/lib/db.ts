@@ -226,73 +226,76 @@ export async function ensureSchema(): Promise<void> {
         args: [now],
       });
     }
-    await db.batch(
-      [
-        {
-          sql: `INSERT OR IGNORE INTO tier_configs (
-            tier_key, display_name, description, is_default, is_active, sort_order,
-            visible_columns, allow_csv_export, allow_14d_overview, max_lookback_days,
-            weekly_limits, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          args: [
-            "basic",
-            "基本版",
-            "一般會員預設等級",
-            1,
-            1,
-            1,
-            JSON.stringify(["headway_range"]),
-            0,
-            0,
-            14,
-            JSON.stringify({ mon: 5, tue: 5, wed: 5, thu: 5, fri: 5, sat: 5, sun: 5 }),
-            now,
-            now,
-          ],
-        },
-        {
-          sql: `INSERT OR IGNORE INTO tier_configs (
-            tier_key, display_name, description, is_default, is_active, sort_order,
-            visible_columns, allow_csv_export, allow_14d_overview, max_lookback_days,
-            weekly_limits, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          args: [
-            "pro",
-            "加強版",
-            "開放完整欄位、14天總覽及 CSV 匯出",
-            0,
-            1,
-            2,
-            JSON.stringify([
-              "headway_range",
-              "avg_headway",
-              "headway_sequence_range",
-              "headway_sequence",
-              "sample_count",
-              "observation_count",
-              "no_eta_count",
-              "api_error_count",
-              "no_headway_count",
-            ]),
-            1,
-            1,
-            14,
-            JSON.stringify({ mon: null, tue: null, wed: null, thu: null, fri: null, sat: null, sun: null }),
-            now,
-            now,
-          ],
-        },
-        {
-          sql: `INSERT OR IGNORE INTO site_settings (
-            id, is_public, registration_enabled, deduplicate_daily_search, show_popular_routes,
-            demo_route_id, demo_visible_columns, anomaly_same_ip_accounts_threshold,
-            anomaly_user_ips_daily_threshold, updated_at
-          ) VALUES (1, 1, 1, 1, 1, NULL, ?, 2, 3, ?)`,
-          args: [JSON.stringify(["headway_range", "avg_headway", "sample_count"]), now],
-        },
-      ],
-      "write"
-    );
+    const tierExists = await db.execute("SELECT 1 FROM tier_configs LIMIT 1");
+    if (tierExists.rows.length === 0) {
+      await db.batch(
+        [
+          {
+            sql: `INSERT OR IGNORE INTO tier_configs (
+              tier_key, display_name, description, is_default, is_active, sort_order,
+              visible_columns, allow_csv_export, allow_14d_overview, max_lookback_days,
+              weekly_limits, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            args: [
+              "basic",
+              "基本版",
+              "一般會員預設等級",
+              1,
+              1,
+              1,
+              JSON.stringify(["headway_range"]),
+              0,
+              0,
+              14,
+              JSON.stringify({ mon: 5, tue: 5, wed: 5, thu: 5, fri: 5, sat: 5, sun: 5 }),
+              now,
+              now,
+            ],
+          },
+          {
+            sql: `INSERT OR IGNORE INTO tier_configs (
+              tier_key, display_name, description, is_default, is_active, sort_order,
+              visible_columns, allow_csv_export, allow_14d_overview, max_lookback_days,
+              weekly_limits, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            args: [
+              "pro",
+              "加強版",
+              "開放完整欄位、14天總覽及 CSV 匯出",
+              0,
+              1,
+              2,
+              JSON.stringify([
+                "headway_range",
+                "avg_headway",
+                "headway_sequence_range",
+                "headway_sequence",
+                "sample_count",
+                "observation_count",
+                "no_eta_count",
+                "api_error_count",
+                "no_headway_count",
+              ]),
+              1,
+              1,
+              14,
+              JSON.stringify({ mon: null, tue: null, wed: null, thu: null, fri: null, sat: null, sun: null }),
+              now,
+              now,
+            ],
+          },
+        ],
+        "write"
+      );
+    }
+    await db.execute({
+      sql: `INSERT OR IGNORE INTO site_settings (
+        id, is_public, registration_enabled, deduplicate_daily_search, show_popular_routes,
+        demo_route_id, demo_visible_columns, anomaly_same_ip_accounts_threshold,
+        anomaly_user_ips_daily_threshold, updated_at
+      ) VALUES (1, 1, 1, 1, 1, NULL, ?, 2, 3, ?)`,
+      args: [JSON.stringify(["headway_range", "avg_headway", "sample_count"]), now],
+    });
   })().catch((err) => {
     schemaReadyPromise = null;
     throw err;

@@ -257,7 +257,7 @@ export default function DashboardPage() {
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg font-bold text-slate-900 sm:text-xl">巴士班次間距查詢</h1>
+            <h1 className="text-lg font-bold text-slate-900 sm:text-xl">巴士服務表現查詢</h1>
             <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
               {me.user?.tier_name}
             </span>
